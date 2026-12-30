@@ -1,0 +1,236 @@
+
+=== Q1_RRHH [EVAL_ONLY] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+
+Top-3 resultados:
+[0.4125] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+[0.39999998] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+[0.35] politicas_rrhh.pdf | Vacaciones y Descansos
+
+Respuesta:
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+Contexto relevante:
+Pedidos confirmados antes de las 14:00 horas se despachan el mismo dia habil.
+Entrega local en 24 horas y foranea de 2 a 4 dias habiles. Se aceptan devoluciones
+dentro de los primeros 15 dias naturales con empaque intacto y sin uso.
+
+Fuente principal: catalogo_precios.pdf · Tiempos de Entrega y Devoluciones
+Puedes consultar: [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago], [politicas_rrhh.pdf · Vacaciones y Descansos]
+
+STDERR:
+
+
+=== Q1_RRHH [EVAL_LLM] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+
+Top-3 resultados:
+[0.4125] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+[0.39999998] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+[0.35] politicas_rrhh.pdf | Vacaciones y Descansos
+
+Respuesta:
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+Contexto relevante:
+Pedidos confirmados antes de las 14:00 horas se despachan el mismo dia habil.
+Entrega local en 24 horas y foranea de 2 a 4 dias habiles. Se aceptan devoluciones
+dentro de los primeros 15 dias naturales con empaque intacto y sin uso.
+
+Fuente principal: catalogo_precios.pdf · Tiempos de Entrega y Devoluciones
+Puedes consultar: [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago], [politicas_rrhh.pdf · Vacaciones y Descansos]
+
+STDERR:
+
+
+=== Q2_PRECIOS [EVAL_ONLY] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+
+Top-3 resultados:
+[0.43157893] catalogo_precios.pdf | Descuentos por Volumen
+[0.37894735] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.37894735] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+Contexto relevante:
+Compras entre 0,000 y 9,999 MXN reciben 6% de descuento directo. Compras entre
+0,000 y 9,999 MXN reciben 10% de descuento directo mas envio gratis en zona
+metropolitana. Compras de 00,000 MXN o mas reciben 15% de descuento directo y
+envio gratis a todo el pais.
+
+Fuente principal: catalogo_precios.pdf · Descuentos por Volumen
+Puedes consultar: [catalogo_precios.pdf · Descuentos por Volumen], [procedimiento_facturacion.pdf · Notas de Credito y Cancelaciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago]
+
+STDERR:
+
+
+=== Q2_PRECIOS [EVAL_LLM] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+
+Top-3 resultados:
+[0.43157893] catalogo_precios.pdf | Descuentos por Volumen
+[0.37894735] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.37894735] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+Contexto relevante:
+Compras entre 0,000 y 9,999 MXN reciben 6% de descuento directo. Compras entre
+0,000 y 9,999 MXN reciben 10% de descuento directo mas envio gratis en zona
+metropolitana. Compras de 00,000 MXN o mas reciben 15% de descuento directo y
+envio gratis a todo el pais.
+
+Fuente principal: catalogo_precios.pdf · Descuentos por Volumen
+Puedes consultar: [catalogo_precios.pdf · Descuentos por Volumen], [procedimiento_facturacion.pdf · Notas de Credito y Cancelaciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago]
+
+STDERR:
+
+
+=== Q3_CFDI [EVAL_ONLY] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?
+
+Top-3 resultados:
+[0.52000004] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.26] politicas_rrhh.pdf | Reembolso de Viaticos
+[0.22] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+
+Respuesta:
+Consulta: ¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?
+Contexto relevante:
+Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal
+actualizada, uso de CFDI y metodo de pago al correo
+facturacion@suministrosnorte.mx dentro del mismo mes calendario de la compra.
+Tiempo maximo de emision: 24 horas habiles.
+
+Fuente principal: procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0
+Puedes consultar: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0], [politicas_rrhh.pdf · Reembolso de Viaticos], [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones]
+
+STDERR:
+
+
+=== Q3_CFDI [EVAL_LLM] exit=0 time=0.01s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?
+
+Top-3 resultados:
+[0.52000004] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.26] politicas_rrhh.pdf | Reembolso de Viaticos
+[0.22] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+
+Respuesta:
+Consulta: ¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?
+Contexto relevante:
+Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal
+actualizada, uso de CFDI y metodo de pago al correo
+facturacion@suministrosnorte.mx dentro del mismo mes calendario de la compra.
+Tiempo maximo de emision: 24 horas habiles.
+
+Fuente principal: procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0
+Puedes consultar: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0], [politicas_rrhh.pdf · Reembolso de Viaticos], [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones]
+
+STDERR:
+
+
+=== Q4_TI_VPN [EVAL_ONLY] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?
+
+Top-3 resultados:
+[0.37499997] manual_soporte_ti.pdf | Conexion VPN para Trabajo Remoto
+[0.2125] politicas_rrhh.pdf | Incapacidades y Permisos
+[0.2125] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+
+Respuesta:
+Consulta: ¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?
+Contexto relevante:
+Para acceder al ERP interno desde home office es obligatorio conectarse a la VPN
+corporativa WireGuard con el perfil asignado por TI. Esta prohibido compartir
+archivos de clientes en redes Wi-Fi publicas sin VPN activa.
+
+Fuente principal: manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto
+Puedes consultar: [manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto], [politicas_rrhh.pdf · Incapacidades y Permisos], [politicas_rrhh.pdf · Horario Laboral y Trabajo Hibrido]
+
+STDERR:
+
+
+=== Q4_TI_VPN [EVAL_LLM] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?
+
+Top-3 resultados:
+[0.37499997] manual_soporte_ti.pdf | Conexion VPN para Trabajo Remoto
+[0.2125] politicas_rrhh.pdf | Incapacidades y Permisos
+[0.2125] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+
+Respuesta:
+Consulta: ¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?
+Contexto relevante:
+Para acceder al ERP interno desde home office es obligatorio conectarse a la VPN
+corporativa WireGuard con el perfil asignado por TI. Esta prohibido compartir
+archivos de clientes en redes Wi-Fi publicas sin VPN activa.
+
+Fuente principal: manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto
+Puedes consultar: [manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto], [politicas_rrhh.pdf · Incapacidades y Permisos], [politicas_rrhh.pdf · Horario Laboral y Trabajo Hibrido]
+
+STDERR:
+
+
+=== Q5_OUT_OF_DOMAIN [EVAL_ONLY] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuál es el precio del servicio de mantenimiento de elevadores?
+
+Top-3 resultados:
+[0.44] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.38000003] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.38000003] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+Consulta: ¿Cuál es el precio del servicio de mantenimiento de elevadores?
+Contexto relevante:
+Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal
+actualizada, uso de CFDI y metodo de pago al correo
+facturacion@suministrosnorte.mx dentro del mismo mes calendario de la compra.
+Tiempo maximo de emision: 24 horas habiles.
+
+Fuente principal: procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0
+Puedes consultar: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0], [procedimiento_facturacion.pdf · Notas de Credito y Cancelaciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago]
+
+STDERR:
+
+
+=== Q5_OUT_OF_DOMAIN [EVAL_LLM] exit=0 time=0.00s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuál es el precio del servicio de mantenimiento de elevadores?
+
+Top-3 resultados:
+[0.44] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.38000003] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.38000003] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+Consulta: ¿Cuál es el precio del servicio de mantenimiento de elevadores?
+Contexto relevante:
+Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal
+actualizada, uso de CFDI y metodo de pago al correo
+facturacion@suministrosnorte.mx dentro del mismo mes calendario de la compra.
+Tiempo maximo de emision: 24 horas habiles.
+
+Fuente principal: procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0
+Puedes consultar: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0], [procedimiento_facturacion.pdf · Notas de Credito y Cancelaciones], [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago]
+
+STDERR:
+

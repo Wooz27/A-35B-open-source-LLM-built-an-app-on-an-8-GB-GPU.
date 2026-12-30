@@ -1,0 +1,68 @@
+namespace taskflow
+
+test "summary counts" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "", new_priority: .Medium }
+    s.tasks.push(Task { title: "a", priority: .Low, done: false })
+    s.tasks.push(Task { title: "b", priority: .High, done: true })
+    let (total, pending, done) = summary(s)
+    assert(total == 2)
+    assert(pending == 1)
+    assert(done == 1)
+}
+
+test "add task appends and clears draft" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "  Ship it  ", new_priority: .High }
+    assert(add_task(mut s))
+    assert(s.tasks.len() == 1)
+    let t = s.tasks[0]
+    assert(t.title == "Ship it")
+    assert(t.priority == .High)
+    assert(!(t.done))
+    assert(s.draft == "")
+}
+
+test "empty title rejected" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "   ", new_priority: .Low }
+    assert(!(add_task(mut s)))
+    assert(s.tasks.len() == 0)
+}
+
+test "toggle flips done" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "", new_priority: .Medium }
+    s.tasks.push(Task { title: "x", priority: .Low, done: false })
+    assert(toggle_task(mut s, 0u64))
+    let t = s.tasks[0]
+    assert(t.done)
+}
+
+test "delete removes task" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "", new_priority: .Medium }
+    s.tasks.push(Task { title: "a", priority: .Low, done: false })
+    s.tasks.push(Task { title: "b", priority: .High, done: false })
+    assert(delete_task(mut s, 0u64))
+    assert(s.tasks.len() == 1)
+    let t = s.tasks[0]
+    assert(t.title == "b")
+}
+
+test "clear completed removes done tasks" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 0, draft: "", new_priority: .Medium }
+    s.tasks.push(Task { title: "a", priority: .Low, done: true })
+    s.tasks.push(Task { title: "b", priority: .High, done: false })
+    let removed = clear_completed(mut s)
+    assert(removed == 1)
+    assert(s.tasks.len() == 1)
+    let t = s.tasks[0]
+    assert(t.title == "b")
+}
+
+test "filter pending and completed" {
+    let s = State { tasks: Vec<Task>.with_capacity(4), filter: 1, draft: "", new_priority: .Medium }
+    s.tasks.push(Task { title: "a", priority: .Low, done: false })
+    s.tasks.push(Task { title: "b", priority: .High, done: true })
+    assert(remaining(s) == 1)
+    s.filter = 2
+    assert(remaining(s) == 1)
+    s.filter = 0
+    assert(remaining(s) == 2)
+}

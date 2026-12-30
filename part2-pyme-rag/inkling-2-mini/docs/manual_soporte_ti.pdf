@@ -1,0 +1,54 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 1020 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+14 TL
+(Manual de Soporte TI y Seguridad - Suministros del Norte S.A.) Tj
+T* () Tj
+T* (## Acceso a Correo y Contrasenas) Tj
+T* (Las cuentas corporativas usan autenticacion de dos factores \(2FA\) obligatoria. Las) Tj
+T* (contrasenas deben tener minimo 12 caracteres y renovarse cada 90 dias. Para) Tj
+T* (restablecer acceso bloqueado abre un ticket en soporte@suministrosnorte.mx o llama) Tj
+T* (a la extension 104.) Tj
+T* () Tj
+T* (## Conexion VPN para Trabajo Remoto) Tj
+T* (Para acceder al ERP interno desde home office es obligatorio conectarse a la VPN) Tj
+T* (corporativa WireGuard con el perfil asignado por TI. Esta prohibido compartir) Tj
+T* (archivos de clientes en redes Wi-Fi publicas sin VPN activa.) Tj
+T* () Tj
+T* (## Respaldos e Incidentes) Tj
+T* (Los servidores realizan respaldos automaticos diarios a las 02:00 AM con retencion) Tj
+T* (de 30 dias. Ante sospecha de phishing o malware desconecta el equipo de la red y) Tj
+T* (notifica a TI en menos de 30 minutos.) Tj
+T* () Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1409
+%%EOF

@@ -1,0 +1,145 @@
+namespace pymerag
+
+test "load_docs_from_disk extracts >= 10 chunks from the 4 real PDFs" {
+    provide { http.Client.Host } {
+        let idx = load_docs_from_disk()?
+        assert idx.chunks.len() >= 10
+        assert idx.chunks.len() == idx.next_id
+        let rrhh: u64 = 0
+        let cat: u64 = 0
+        let fac: u64 = 0
+        let sup: u64 = 0
+        for c in idx.chunks {
+            if c.categoria == Category.Rrhh { rrhh += 1 }
+            else if c.categoria == Category.Catalogo { cat += 1 }
+            else if c.categoria == Category.Facturacion { fac += 1 }
+            else if c.categoria == Category.SoporteTi { sup += 1 }
+        }
+        assert rrhh > 0 && cat > 0 && fac > 0 && sup > 0
+    }
+}
+
+test "cosine sim unit checks" {
+    let v1: [f32] = [1.0, 0.0]
+    let v2: [f32] = [1.0, 0.0]
+    let v3: [f32] = [0.0, 1.0]
+    assert cosine_sim(v1, v2) > 0.99
+    assert cosine_sim(v1, v3) < 0.01
+    assert cosine_sim(v1, [1.0, 1.0]) < 1.0 && cosine_sim(v1, [1.0, 1.0]) > 0.0
+    assert cosine_sim([], []) == 0.0
+    assert cosine_sim([1.0], [0.0]) == 0.0
+}
+
+test "rank chunks with embedding vector mode" {
+    let idx: RagIndex = RagIndex {
+        chunks: [
+            Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "T", contenido: "vacaciones", embedding: [1.0, 0.0] },
+            Chunk { id: 1, documento: "b.pdf", categoria: Category.Catalogo, titulo: "U", contenido: "descuento", embedding: [0.0, 1.0] },
+        ],
+        next_id: 2,
+        using_embeddings: true,
+    }
+    let hits = rank_chunks(idx, "vacaciones", [1.0, 0.0], 0, 2)
+    assert hits.len() == 1
+    assert hits[0].chunk_id == 0
+    let lexical_hits = rank_chunks(idx, "vacaciones", [], 0, 2)
+    assert lexical_hits.len() >= 1
+}
+
+test "rank chunks lexical mode on real PDFs" {
+    provide { http.Client.Host } {
+        let idx = load_docs_from_disk()?
+        let queries = [
+            ("vacaciones", "politicas_rrhh.pdf", 1u64),
+            ("descuento", "catalogo_precios.pdf", 2u64),
+            ("factura", "procedimiento_facturacion.pdf", 3u64),
+            ("VPN", "manual_soporte_ti.pdf", 4u64),
+        ]
+        for (q, doc, tab) in queries {
+            let hits = rank_chunks(idx, q, [], tab, 1)
+            assert hits.len() >= 1
+            assert hits[0].documento == doc
+        }
+        let hits = rank_chunks(idx, "vacaciones", [], 1, 3)
+        assert hits.len() >= 1
+        assert hits[0].categoria == Category.Rrhh
+        let hits = rank_chunks(idx, "VPN", [], 4, 3)
+        assert hits.len() >= 1
+        assert hits[0].categoria == Category.SoporteTi
+    }
+}
+
+test "extractive answer unit checks" {
+    let hits: Vec<SearchHit> = [
+        SearchHit { chunk_id: 0, documento: "politicas_rrhh.pdf", categoria: Category.Rrhh, titulo: "Vacaciones", contenido: "Vacaciones anuales", score: 3.0 },
+    ]
+    let ans = extractive_answer("vacaciones", hits.view_of())
+    assert ans.contains("[politicas_rrhh.pdf · Vacaciones]")
+    let empty: Vec<SearchHit> = []
+    let ans2 = extractive_answer("zzz", empty.view_of())
+    assert ans2.contains("zzz")
+    assert ans2.contains("No se encontraron")
+}
+
+test "embed_texts with stub returns embeddings" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/embeddings", 200, r#"{"data":[{"index":0,"embedding":[0.1,0.2]},{"index":1,"embedding":[0.3,0.4]}]}"#)
+        let vecs = embed_texts(["a", "b"])?
+        assert vecs.len() == 2
+        assert vecs[0].view_of()[0] > 0.09
+        assert vecs[1].view_of()[1] > 0.39
+    }
+}
+
+test "synthesize_with_llm with stub returns llm answer" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/chat/completions", 200, r#"{"choices":[{"message":{"content":"Respuesta en español"}}]}"#)
+        let hits: Vec<SearchHit> = [
+            SearchHit { chunk_id: 0, documento: "politicas_rrhh.pdf", categoria: Category.Rrhh, titulo: "Vacaciones", contenido: "Vacaciones anuales", score: 3.0 },
+        ]
+        let ans = synthesize_with_llm("vacaciones", hits.view_of())
+        assert ans == "Respuesta en español"
+    }
+}
+
+test "synthesize_with_llm falls back to extractive on failure" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/chat/completions", 500, r#"{}"#)
+        let hits: Vec<SearchHit> = [
+            SearchHit { chunk_id: 0, documento: "politicas_rrhh.pdf", categoria: Category.Rrhh, titulo: "Vacaciones", contenido: "Vacaciones anuales", score: 3.0 },
+        ]
+        let ans = synthesize_with_llm("vacaciones", hits.view_of())
+        assert ans.contains("[politicas_rrhh.pdf · Vacaciones]")
+    }
+}
+
+test "add_note rejects empty and adds note with stub embedding" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/embeddings", 200, r#"{"data":[{"index":0,"embedding":[0.5,0.6]}]}"#)
+        let idx: RagIndex = RagIndex { chunks: [], next_id: 0, using_embeddings: false }
+        assert add_note(mut idx, "  ", "contenido") == false
+        assert add_note(mut idx, "Nota", "contenido") == true
+        assert idx.chunks.len() == 1
+        assert idx.chunks[0].categoria == Category.Nota
+        assert idx.chunks[0].embedding.len() == 2
+        assert idx.next_id == 1
+    }
+}
+
+test "index_embeddings with stub indexes chunks" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/embeddings", 200, r#"{"data":[{"index":0,"embedding":[0.1,0.2]},{"index":1,"embedding":[0.3,0.4]}]}"#)
+        let idx: RagIndex = RagIndex {
+            chunks: [
+                Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "T", contenido: "vacaciones", embedding: [] },
+                Chunk { id: 1, documento: "b.pdf", categoria: Category.Catalogo, titulo: "U", contenido: "descuento", embedding: [] },
+            ],
+            next_id: 2,
+            using_embeddings: false,
+        }
+        assert index_embeddings(mut idx) == true
+        assert idx.using_embeddings == true
+        assert idx.chunks[0].embedding.len() == 2
+        assert idx.chunks[1].embedding.len() == 2
+    }
+}

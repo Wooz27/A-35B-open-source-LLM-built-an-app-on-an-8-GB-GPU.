@@ -1,0 +1,24 @@
+Hito 1 de 3 — **PyME-RAG** en Blood 0.0.26: **SOLO ingesta de PDFs (`pkg/pdf`), chunking, similitud coseno, fallback léxico y tests**.
+(NO escribas código HTTP ni GUI todavía — eso va en los Hitos 2 y 3.)
+
+REGLA CRÍTICA DE FLUJO:
+- Lee `./BLOOD_API_CHEATSHEET.md` una vez. **Tu siguiente llamada DEBE ser `write` para crear `rag.blood` de inmediato** (PROHIBIDO hacer `grep` en `std.sig` o `~/.cache/blood` antes de escribir `rag.blood`). Usa `blood check` / `blood test` para corregir cualquier detalle en 1–2 iteraciones.
+
+### Qué implementar en este Hito 1
+1. **`rag.blood`** (`namespace pymerag`):
+   - `@derive(Copy, Eq) pub enum Category { Rrhh, Catalogo, Facturacion, SoporteTi, Nota }`
+   - `pub fn category_label(c: Category) -> str` (`"RRHH"`, `"Catálogo"`, `"Facturación"`, `"Soporte TI"`, `"Nota"`)
+   - `pub struct Chunk { id: u64, documento: str, categoria: Category, titulo: str, contenido: str, embedding: Vec<f32> }`
+   - `pub struct SearchHit { chunk_id: u64, documento: str, categoria: Category, titulo: str, contenido: str, score: f32 }`
+   - `pub struct RagIndex { chunks: Vec<Chunk>, next_id: u64, using_embeddings: bool }`
+   - `pub fn read_pdf_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, pdf.Error, std.Malformed }` usando `std.sys.Fs.read_regular_bounded`, `pdf.parse_doc`, `pdf.collect_pages`, `pdf.extract_all_text` y `std.text.from_utf8_slice`.
+   - `pub fn split_sections(doc_name: str, cat: Category, text: str, mut next_id: u64) -> Vec<Chunk>` (divide por líneas que empiezan con `"## "`).
+   - `pub fn load_docs_from_disk() -> RagIndex needs { std.sys.Fs }` cargando `./docs/politicas_rrhh.pdf` (`.Rrhh`), `./docs/catalogo_precios.pdf` (`.Catalogo`), `./docs/procedimiento_facturacion.pdf` (`.Facturacion`) y `./docs/manual_soporte_ti.pdf` (`.SoporteTi`).
+   - `pub fn cosine_sim(a: [f32], b: [f32]) -> f32`
+   - `pub fn lexical_score(query: str, titulo: str, contenido: str) -> f32` (minúsculas ASCII, coincidencia de palabras de la consulta en título y contenido).
+   - `pub fn rank_chunks(idx: RagIndex, query: str, query_vec: [f32], filter_tab: u64, top_k: u64) -> Vec<SearchHit>` (`filter_tab`: `0=Todas, 1=RRHH, 2=Catálogo, 3=Facturación, 4=Soporte TI`; usa `cosine_sim` si `query_vec.len() > 0` y `chunk.embedding.len() == query_vec.len()`, si no `lexical_score`; ordena descendente y devuelve hasta `top_k`).
+   - `pub fn extractive_answer(query: str, hits: [SearchHit]) -> str` (respuesta clara en español citando `[documento · titulo]`, o aviso claro si no hay coincidencias).
+2. **`rag_tests.blood`**: pruebas unitarias para `load_docs_from_disk` (verifica >= 10 chunks extraídos de los 4 PDFs reales), `cosine_sim`, `rank_chunks` con vectores y con modo léxico (`vacaciones` -> `politicas_rrhh.pdf`, `descuento` -> `catalogo_precios.pdf`, `factura` -> `procedimiento_facturacion.pdf`, `VPN` -> `manual_soporte_ti.pdf`) y `extractive_answer`.
+
+### Verificación del Hito 1
+Ejecuta y deja en verde: `blood check`, `blood test` y `blood lint` (`0 lint findings`).

@@ -1,0 +1,394 @@
+namespace pymerag
+
+@derive(Copy, Eq)
+pub enum Category {
+    Rrhh,
+    Catalogo,
+    Facturacion,
+    SoporteTi,
+    Nota,
+}
+
+pub fn category_label(c: Category) -> str {
+    match c {
+        Category.Rrhh => "RRHH",
+        Category.Catalogo => "Catálogo",
+        Category.Facturacion => "Facturación",
+        Category.SoporteTi => "Soporte TI",
+        Category.Nota => "Nota",
+    }
+}
+
+pub struct Chunk {
+    pub id: u64,
+    pub documento: str,
+    pub categoria: Category,
+    pub titulo: str,
+    pub contenido: str,
+    pub embedding: Vec<f32>,
+}
+
+pub struct SearchHit {
+    pub chunk_id: u64,
+    pub documento: str,
+    pub categoria: Category,
+    pub titulo: str,
+    pub contenido: str,
+    pub score: f32,
+}
+
+pub struct RagIndex {
+    pub chunks: Vec<Chunk>,
+    pub next_id: u64,
+    pub using_embeddings: bool,
+}
+
+pub fn read_pdf_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, pdf.Error, std.Malformed } {
+    let bytes = std.sys.Fs.read_regular_bounded(path, 4 * 1024 * 1024)?
+    let data: [u8] = bytes.view_of()
+    let doc = pdf.parse_doc(data)?
+    let pages = pdf.collect_pages(data, mut doc)?
+    let out = std.bytes.Bytes.new()
+    pdf.extract_all_text(data, mut doc, pages, mut out)?
+    std.text.from_utf8_slice(out.view_of())?
+}
+
+pub fn split_sections(doc_name: str, cat: Category, text: str, mut next_id: u64) -> Vec<Chunk> {
+    let out: Vec<Chunk> = Vec.new()
+    let nid: u64 = next_id
+    let titulo: str = ""
+    let buffer: Vec<str> = Vec.new()
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            if !buffer.is_empty() || titulo != "" {
+                let joined: str = std.text.join(buffer, "\n")
+                out.push(Chunk {
+                    id: nid,
+                    documento: doc_name.clone(),
+                    categoria: cat,
+                    titulo: titulo.clone(),
+                    contenido: joined.trim(),
+                    embedding: Vec.new(),
+                })
+                nid = nid + 1
+            }
+            titulo = (std.text.strip_prefix(line, "## ") ?? line).trim()
+            buffer.clear()
+        } else {
+            buffer.push(line.clone())
+        }
+    }
+    if titulo != "" || !buffer.is_empty() {
+        let joined: str = std.text.join(buffer, "\n")
+        out.push(Chunk {
+            id: nid,
+            documento: doc_name.clone(),
+            categoria: cat,
+            titulo: titulo.clone(),
+            contenido: joined.trim(),
+            embedding: Vec.new(),
+        })
+        nid = nid + 1
+    }
+    out
+}
+
+fn split_words(s: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let cur: str = ""
+    let lowered: str = std.text.lower(s)
+    for c in lowered.chars() {
+        if std.text.is_alphanumeric(c) {
+            std.text.push_char(mut cur, c)
+        } else {
+            if !cur.is_empty() {
+                out.push(cur.clone())
+                std.text.clear(mut cur)
+            }
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur.clone())
+    }
+    out
+}
+
+pub fn load_docs_from_disk() -> RagIndex needs { std.sys.Fs } fails { std.sys.IoError, pdf.Error, std.Malformed } {
+    let chunks: Vec<Chunk> = Vec.new()
+    let next_id: u64 = 0
+    let specs: [(str, Category); 4] = [
+        ("./docs/politicas_rrhh.pdf", Category.Rrhh),
+        ("./docs/catalogo_precios.pdf", Category.Catalogo),
+        ("./docs/procedimiento_facturacion.pdf", Category.Facturacion),
+        ("./docs/manual_soporte_ti.pdf", Category.SoporteTi),
+    ]
+    for (path, cat) in specs {
+        let parts: Vec<str> = path.split("/")
+        let doc_name: str = parts.get_cloned(parts.len() - 1).unwrap_or(path.clone())
+        let text: str = read_pdf_text(path)?
+        let section_chunks: Vec<Chunk> = split_sections(doc_name, cat, text, mut next_id)
+        let n_sec: u64 = section_chunks.len()
+        std.Vec.append_move(mut chunks, move section_chunks)
+        next_id = next_id + n_sec
+    }
+    RagIndex { chunks: chunks, next_id: next_id, using_embeddings: false }
+}
+
+pub fn cosine_sim(a: [f32], b: [f32]) -> f32 {
+    if a.len() != b.len() {
+        return 0.0
+    }
+    let dot: f32 = 0.0
+    let na: f32 = 0.0
+    let nb: f32 = 0.0
+    for i in 0..a.len() {
+        dot += a[i] * b[i]
+        na += a[i] * a[i]
+        nb += b[i] * b[i]
+    }
+    if na == 0.0 || nb == 0.0 {
+        return 0.0
+    }
+    dot / (std.f32.sqrt(na) * std.f32.sqrt(nb))
+}
+
+pub fn lexical_score(query: str, titulo: str, contenido: str) -> f32 {
+    let q_words: Vec<str> = split_words(query)
+    let n_q: u64 = q_words.len()
+    if n_q == 0 {
+        return 0.0
+    }
+    let t_words: Vec<str> = split_words(titulo)
+    let c_words: Vec<str> = split_words(contenido)
+    let score: f32 = 0.0
+    for qw in q_words {
+        let in_title: bool = for tw in t_words {
+            if tw == qw || (tw.len() >= 3 && qw.len() >= 3 && (tw.contains(qw) || qw.contains(tw))) {
+                break true
+            }
+        } else {
+            false
+        }
+        let in_content: bool = false
+        let content_hits: u64 = 0
+        for cw in c_words {
+            if cw == qw || (cw.len() >= 3 && qw.len() >= 3 && (cw.contains(qw) || qw.contains(cw))) {
+                in_content = true
+                content_hits += 1
+                break
+            }
+        }
+        if in_title {
+            score += 1.0
+        }
+        if in_content {
+            score += 0.5 + 0.1 * content_hits.to_f32()
+        }
+    }
+    score / n_q.to_f32()
+}
+
+pub fn rank_chunks(idx: RagIndex, query: str, query_vec: [f32], filter_tab: u64, top_k: u64) -> Vec<SearchHit> {
+    let hits: Vec<SearchHit> = Vec.new()
+    for ch in idx.chunks {
+        let tab: u64 = match ch.categoria {
+            Category.Rrhh => 1,
+            Category.Catalogo => 2,
+            Category.Facturacion => 3,
+            Category.SoporteTi => 4,
+            Category.Nota => 0,
+        }
+        if filter_tab != 0 && tab != filter_tab {
+            continue
+        }
+        let score: f32 = if query_vec.len() > 0 && ch.embedding.len() == query_vec.len() {
+            cosine_sim(query_vec, ch.embedding.view_of())
+        } else {
+            lexical_score(query, ch.titulo, ch.contenido)
+        }
+        if score > 0.0 {
+            hits.push(SearchHit {
+                chunk_id: ch.id,
+                documento: ch.documento.clone(),
+                categoria: ch.categoria,
+                titulo: ch.titulo.clone(),
+                contenido: ch.contenido.clone(),
+                score: score,
+            })
+        }
+    }
+    hits.sort_by_key(|h: SearchHit| h.score)
+    let out: Vec<SearchHit> = Vec.new()
+    let j: u64 = hits.len()
+    while j > 0 && out.len() < top_k {
+        j -= 1
+        out.push(hits.get_cloned(j).unwrap_or(SearchHit { chunk_id: 0, documento: "", categoria: Category.Nota, titulo: "", contenido: "", score: 0.0 }))
+    }
+    out
+}
+
+pub fn extractive_answer(query: str, hits: [SearchHit]) -> str {
+    if hits.len() == 0 {
+        return "No encontré coincidencias en los documentos indexados. Intenta reformular la consulta o revisar la pestaña seleccionada."
+    }
+    let parts: Vec<str> = Vec.new()
+    let best_excerpt: str = ""
+    let best_doc: str = ""
+    let best_title: str = ""
+    let best_score: f32 = -1.0
+    for h in hits {
+        parts.push("[${h.documento} · ${h.titulo}]")
+        if h.score > best_score {
+            best_score = h.score
+            best_doc = h.documento.clone()
+            best_title = h.titulo.clone()
+            let full: str = h.contenido.trim()
+            if full.len() > 400 {
+                let cut: u64 = std.text.floor_char_boundary(full, 400)
+                best_excerpt = full[0..cut].clone()
+            } else {
+                best_excerpt = full.clone()
+            }
+        }
+    }
+    let cited: str = std.text.join(parts, ", ")
+    "Consulta: ${query}\nContexto relevante:\n${best_excerpt}\n\nFuente principal: ${best_doc} · ${best_title}\nPuedes consultar: ${cited}"
+}
+
+@derive(std.Json)
+pub struct EmbedReq {
+    model: str,
+    input: Vec<str>,
+    dimensions: u64,
+}
+
+@derive(std.Json)
+pub struct EmbedItem {
+    index: u64,
+    embedding: Vec<f32>,
+}
+
+@derive(std.Json)
+pub struct EmbedRes {
+    data: Vec<EmbedItem>,
+}
+
+@derive(std.Json)
+pub struct ChatMsg {
+    role: str,
+    content: str,
+}
+
+@derive(std.Json)
+pub struct ChatReq {
+    model: str,
+    messages: Vec<ChatMsg>,
+    temperature: f32,
+    max_tokens: u64,
+    stream: bool,
+}
+
+@derive(std.Json)
+pub struct ChatChoiceMsg {
+    content: str,
+}
+
+@derive(std.Json)
+pub struct ChatChoice {
+    message: ChatChoiceMsg,
+}
+
+@derive(std.Json)
+pub struct ChatRes {
+    choices: Vec<ChatChoice>,
+}
+
+pub fn embed_texts(texts: Vec<str>) -> Vec<Vec<f32>> needs { http.Client } fails { http.ClientError } {
+    let req = http.ClientRequest.post("http://127.0.0.1:8081/v1/embeddings")
+        .with_json(EmbedReq { model: "tencent/WeMM-Embedding-Omni-0.9B", input: texts.clone(), dimensions: 256 })
+        .with_timeout(http.ClientTimeout { total_ms: 60_000 })
+    let res: EmbedRes = http.Client.execute(req)?.filter_status_ok()?.json<EmbedRes>()?
+    let out: Vec<Vec<f32>> = Vec.new()
+    for item in res.data {
+        out.push(item.embedding.clone())
+    }
+    out
+}
+
+pub fn index_embeddings(mut idx: RagIndex) -> bool needs { http.Client } {
+    let texts: Vec<str> = Vec.new()
+    for ch in idx.chunks {
+        texts.push(ch.contenido.clone())
+    }
+    let embs: Vec<Vec<f32>> = embed_texts(texts) ?? Vec.new()
+    if embs.len() != idx.chunks.len() {
+        return false
+    }
+    let i: u64 = 0
+    for ch in mut idx.chunks {
+        ch.embedding = embs.get_cloned(i).unwrap_or(Vec.new())
+        i += 1
+    }
+    idx.using_embeddings = true
+    true
+}
+
+pub fn search_index(idx: RagIndex, query: str, filter_tab: u64, top_k: u64) -> Vec<SearchHit> needs { http.Client } {
+    if !idx.using_embeddings {
+        return rank_chunks(idx, query, [], filter_tab, top_k)
+    }
+    let qs: Vec<str> = Vec.new()
+    qs.push(query.clone())
+    let qv: Vec<Vec<f32>> = embed_texts(qs) ?? Vec.new()
+    let first: Vec<f32> = qv.get_cloned(0).unwrap_or(Vec.new())
+    if first.len() == 0 {
+        return rank_chunks(idx, query, [], filter_tab, top_k)
+    }
+    rank_chunks(idx, query, first.view_of(), filter_tab, top_k)
+}
+
+pub fn synthesize_with_llm(query: str, hits: [SearchHit]) -> str needs { http.Client } {
+    let ctx: str = extractive_answer(query, hits)
+    let msgs: Vec<ChatMsg> = [
+        ChatMsg { role: "system", content: "Eres un asistente que responde SIEMPRE en español. Usa solo el contexto provisto. Cita las fuentes como [documento · titulo]. Si el contexto no contiene la respuesta, di que no hay información suficiente." },
+        ChatMsg { role: "user", content: "Contexto:\n${ctx}\n\nPregunta del usuario: ${query}" },
+    ]
+    let res: ChatRes = try {
+        let req = http.ClientRequest.post("http://127.0.0.1:8080/v1/chat/completions")
+            .with_bearer("strata-local")?
+            .with_json(ChatReq { model: "strata", messages: msgs, temperature: 0.2, max_tokens: 512, stream: false })
+            .with_timeout(http.ClientTimeout { total_ms: 90_000 })
+        http.Client.execute(req)?.filter_status_ok()?.json<ChatRes>()?
+    } catch {
+        http.ClientError.Request { .. } | http.ClientError.Response { .. } | http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => ChatRes { choices: Vec.new() },
+    }
+    if res.choices.len() > 0 {
+        let content: str = res.choices[0].message.content.clone()
+        if content.len() > 0 {
+            return content
+        }
+    }
+    ctx
+}
+
+pub fn add_note(mut idx: RagIndex, titulo: str, contenido: str) -> bool needs { http.Client } {
+    let t: str = titulo.trim()
+    let c: str = contenido.trim()
+    if t.len() == 0 || c.len() == 0 {
+        return false
+    }
+    let qs: Vec<str> = Vec.new()
+    qs.push(c.clone())
+    let embs: Vec<Vec<f32>> = embed_texts(qs) ?? Vec.new()
+    let emb: Vec<f32> = embs.get_cloned(0).unwrap_or(Vec.new())
+    idx.chunks.push(Chunk {
+        id: idx.next_id,
+        documento: "notas.txt",
+        categoria: Category.Nota,
+        titulo: t,
+        contenido: c,
+        embedding: emb,
+    })
+    idx.next_id = idx.next_id + 1
+    true
+}

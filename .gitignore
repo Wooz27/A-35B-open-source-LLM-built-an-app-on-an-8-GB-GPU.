@@ -1,0 +1,15 @@
+# Compiled Blood native binaries
+pymerag
+pymerag-live
+taskflow
+taskflow-qwen4
+main
+
+# Python virtual environments & cache
+.venv/
+__pycache__/
+*.pyc
+
+# OS / Editor
+.DS_Store
+*.swp

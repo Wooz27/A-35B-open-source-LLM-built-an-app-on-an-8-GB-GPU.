@@ -1,0 +1,230 @@
+namespace pymerag
+
+pub enum Msg {
+    SetQuery { text: str },
+    Search,
+    Synthesize,
+    Reindex,
+    QuickAsk { ix: u64 },
+    SetTab { ix: u64 },
+    SetNoteTitle { text: str },
+    SetNoteBody { text: str },
+    AddNote,
+}
+
+pub struct AppState {
+    pub idx: RagIndex,
+    pub hits: Vec<SearchHit>,
+    pub query: str,
+    pub tab: u64,
+    pub note_title: str,
+    pub note_body: str,
+    pub answer: str,
+    pub used_llm: bool,
+    pub status: str,
+}
+
+fn empty_hit() -> SearchHit {
+    SearchHit {
+        chunk_id: 0,
+        documento: "",
+        categoria: Category.Nota,
+        titulo: "",
+        contenido: "",
+        score: 0.0,
+    }
+}
+
+fn quick_question(ix: u64) -> str {
+    if ix == 0 {
+        return "¿Cuántos días de vacaciones corresponden al primer año?"
+    }
+    if ix == 1 {
+        return "¿Qué descuentos aplican en el catálogo de precios?"
+    }
+    if ix == 2 {
+        return "¿Cómo se genera un CFDI y qué campos son obligatorios?"
+    }
+    return "¿Cómo se debe usar la VPN para acceder a los sistemas internos?"
+}
+
+fn tab_label(ix: u64) -> str {
+    if ix == 0 {
+        return "Todas"
+    }
+    if ix == 1 {
+        return "RRHH"
+    }
+    if ix == 2 {
+        return "Catálogo"
+    }
+    if ix == 3 {
+        return "Facturación"
+    }
+    return "Soporte TI"
+}
+
+fn score_label(score: f32) -> str {
+    let n: u64 = std.f32.to_u64(std.f32.round(score * 100.0))
+    if n >= 100 {
+        return "1.00"
+    }
+    let dec: u64 = n / 10
+    let rem: u64 = n % 10
+    "0.${dec}${rem}"
+}
+
+pub fn handle_msg(mut s: AppState, move msg: Msg) needs { http.Client } {
+    match msg {
+        .SetQuery { text } => {
+            s.query = text.clone()
+        }
+        .QuickAsk { ix } => {
+            s.query = quick_question(ix)
+            let found: Vec<SearchHit> = search_index(s.idx.clone(), s.query.clone(), s.tab, 6)
+            s.hits = found
+            s.answer = extractive_answer(s.query.clone(), s.hits.view_of())
+            s.used_llm = false
+            s.status = "Consulta rápida resuelta con el índice actual"
+        }
+        .Search => {
+            let found: Vec<SearchHit> = search_index(s.idx.clone(), s.query.clone(), s.tab, 6)
+            s.hits = found
+            s.answer = extractive_answer(s.query.clone(), s.hits.view_of())
+            s.used_llm = false
+            s.status = "Búsqueda ejecutada sobre el índice actual"
+        }
+        .Synthesize => {
+            if s.query.len() == 0 {
+                s.status = "Escribe una pregunta antes de sintetizar"
+                return
+            }
+            let found: Vec<SearchHit> = search_index(s.idx.clone(), s.query.clone(), s.tab, 6)
+            s.hits = found
+            s.answer = synthesize_with_llm(s.query.clone(), s.hits.view_of())
+            s.used_llm = true
+            s.status = "Respuesta sintetizada con el modelo local"
+        }
+        .Reindex => {
+            let ok: bool = index_embeddings(mut s.idx)
+            if ok {
+                s.status = "Índice reconstruido con embeddings vectoriales"
+            } else {
+                s.status = "Sin servidor de embeddings: se conserva el modo léxico"
+            }
+        }
+        .SetTab { ix } => {
+            s.tab = ix
+            let found: Vec<SearchHit> = search_index(s.idx.clone(), s.query.clone(), s.tab, 6)
+            s.hits = found
+            if s.query.len() > 0 {
+                s.answer = extractive_answer(s.query.clone(), s.hits.view_of())
+            }
+            s.status = "Filtro de categoría: ${tab_label(s.tab)}"
+        }
+        .SetNoteTitle { text } => {
+            s.note_title = text.clone()
+        }
+        .SetNoteBody { text } => {
+            s.note_body = text.clone()
+        }
+        .AddNote => {
+            let ok: bool = add_note(mut s.idx, s.note_title.clone(), s.note_body.clone())
+            if ok {
+                s.note_title = ""
+                s.note_body = ""
+                let found: Vec<SearchHit> = search_index(s.idx.clone(), s.query.clone(), s.tab, 6)
+                s.hits = found
+                s.status = "Nota agregada al índice y reindexada"
+            } else {
+                s.status = "Faltan el título o el contenido de la nota"
+            }
+        }
+    }
+}
+
+fn draw(s: AppState, mut v: ui.View<Msg>) {
+    let th: ui.tokens.Theme = .Dark
+    let pal: ui.Theme = ui.Theme.dark()
+    let st_title: ui.StyleId = v.style(ui.Style.plain().with_font(ui.Font.sized(15.0, 0)).with_color(pal.text))
+    let st_meta: ui.StyleId = v.style(ui.Style.plain().with_font(ui.Font.sized(12.0, 0)).with_color(pal.muted))
+    let st_body: ui.StyleId = v.style(ui.Style.plain().with_font(ui.Font.sized(13.0, 0)).with_color(pal.subtle))
+
+    v.col("root", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0), gap: 10.0 }, |mut v| {
+        v.row("header", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            v.text("header_title", "PyME-RAG · Suministros del Norte", st_title)
+            ui.kit.badge(mut v, "header_docs", "4 documentos", .Accent, th)
+            ui.kit.badge(mut v, "header_mode", if s.idx.using_embeddings { "Vectorial" } else { "Léxico" }, if s.idx.using_embeddings { .Ok } else { .Warn }, th)
+            v.text("header_status", s.status, st_meta)
+        })
+
+        v.row("query_bar", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            v.field("query_field", "Pregunta", s.query, ui.FieldSpec {}, |move value| Msg.SetQuery { text: move value })
+            ui.kit.button(mut v, "btn_search", "Buscar", ui.kit.ButtonStyle { kind: .Primary, size: .Md }, th, Msg.Search)
+            ui.kit.button(mut v, "btn_llm", "Sintetizar con IA", ui.kit.ButtonStyle { kind: .Secondary, size: .Md }, th, Msg.Synthesize)
+            ui.kit.button(mut v, "btn_reindex", "Reindexar", ui.kit.ButtonStyle { kind: .Ghost, size: .Md }, th, Msg.Reindex)
+        })
+
+        v.row("quick_bar", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
+            ui.kit.button(mut v, "quick_0", "Vacaciones", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickAsk { ix: 0 })
+            ui.kit.button(mut v, "quick_1", "Descuentos", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickAsk { ix: 1 })
+            ui.kit.button(mut v, "quick_2", "CFDI", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickAsk { ix: 2 })
+            ui.kit.button(mut v, "quick_3", "VPN", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickAsk { ix: 3 })
+        })
+
+        ui.kit.tabs(mut v, "category_tabs", ["Todas", "RRHH", "Catálogo", "Facturación", "Soporte TI"], s.tab, .Underline, th, |i| Msg.SetTab { ix: i })
+
+        ui.kit.card_titled(mut v, "answer_card", "Respuesta fundamentada", "Contexto recuperado del índice local", .Elevated, th, |mut v| {
+            ui.kit.badge(mut v, "answer_mode", if s.used_llm { "Vectorial + IA" } else { "Vectorial Extractivo" }, if s.used_llm { .Accent } else { .Neutral }, th)
+            v.text("answer_body", s.answer, st_body)
+        })
+
+        ui.kit.section_heading(mut v, "hits_heading", "Fragmentos recuperados", th)
+
+        v.scroll("hits_scroll", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }, |mut v| {
+            if s.hits.len() == 0 {
+                v.text("hits_empty", "Todavía no hay resultados. Escribe una pregunta y pulsa «Buscar».", st_meta)
+            } else {
+                let i: u64 = 0
+                while i < s.hits.len() {
+                    let hit: SearchHit = s.hits.get_cloned(i).unwrap_or(empty_hit())
+                    ui.kit.card(mut v, "hit_card", 10.0, 4.0, 6.0, th, |mut v| {
+                        v.row("hit_row", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                            v.text("hit_title", hit.titulo, st_title)
+                            ui.kit.badge(mut v, "hit_cat", category_label(hit.categoria), .Link, th)
+                            ui.kit.badge(mut v, "hit_doc", hit.documento, .Neutral, th)
+                            ui.kit.badge(mut v, "hit_score", score_label(hit.score), .Ok, th)
+                        })
+                        v.text("hit_body", hit.contenido, st_body)
+                    })
+                    i += 1
+                }
+            }
+        })
+    })
+}
+
+pub fn launch_gui() -> u8 needs { http.Client, std.sys.Fs, ui.WindowHost } fails { std.sys.IoError, pdf.Error, std.Malformed } {
+    let idx: RagIndex = load_docs_from_disk()?
+    let emb_ok: bool = index_embeddings(mut idx)
+    let status: str = if emb_ok {
+        "Índice vectorial listo · 4 documentos"
+    } else {
+        "Índice léxico listo (sin servidor de embeddings)"
+    }
+    let found: Vec<SearchHit> = Vec.new()
+    let state: AppState = AppState {
+        idx: idx,
+        hits: found,
+        query: "",
+        tab: 0,
+        note_title: "",
+        note_body: "",
+        answer: "",
+        used_llm: false,
+        status: status,
+    }
+    ui.app.run("PyME-RAG — Suministros del Norte", 980.0, 700.0, state, draw, |mut s, move msg, mut _cmds| {
+        handle_msg(mut s, move msg)
+    })
+}

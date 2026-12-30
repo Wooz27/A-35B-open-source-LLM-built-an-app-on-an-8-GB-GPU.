@@ -1,0 +1,268 @@
+namespace pymerag
+
+fn missing_hit() -> SearchHit {
+    SearchHit {
+        chunk_id: 0,
+        documento: "",
+        categoria: Category.Nota,
+        titulo: "",
+        contenido: "",
+        score: 0.0,
+    }
+}
+
+fn missing_chunk() -> Chunk {
+    Chunk {
+        id: 0,
+        documento: "",
+        categoria: Category.Nota,
+        titulo: "",
+        contenido: "",
+        embedding: Vec.new(),
+    }
+}
+
+test "split_sections chunks on ## markers" {
+    let text: str = "Intro line\n## Titulo Uno\ncontenido uno\n## Titulo Dos\ncontenido dos"
+    let nid: u64 = 0
+    let secs = split_sections("doc.pdf", Category.Nota, text, mut nid)
+    assert secs.len() == 3
+    let first = secs.get_cloned(0).unwrap_or(missing_chunk())
+    assert first.titulo == ""
+    assert first.contenido == "Intro line"
+    let second = secs.get_cloned(1).unwrap_or(missing_chunk())
+    assert second.titulo == "Titulo Uno"
+    assert second.contenido == "contenido uno"
+    let third = secs.get_cloned(2).unwrap_or(missing_chunk())
+    assert third.titulo == "Titulo Dos"
+    assert third.id == 2
+}
+
+test "load_docs_from_disk indexes the four pdfs" {
+    provide { std.sys.Host } {
+    let idx = load_docs_from_disk()?
+    assert idx.chunks.len() >= 10
+    assert idx.next_id == idx.chunks.len()
+    assert idx.using_embeddings == false
+    let rrhh: u64 = 0
+    let catalogo: u64 = 0
+    let facturacion: u64 = 0
+    let soporte: u64 = 0
+    for ch in idx.chunks {
+        if ch.documento == "politicas_rrhh.pdf" { rrhh += 1 }
+        if ch.documento == "catalogo_precios.pdf" { catalogo += 1 }
+        if ch.documento == "procedimiento_facturacion.pdf" { facturacion += 1 }
+        if ch.documento == "manual_soporte_ti.pdf" { soporte += 1 }
+    }
+    assert rrhh >= 1 && catalogo >= 1 && facturacion >= 1 && soporte >= 1
+    assert rrhh + catalogo + facturacion + soporte == idx.chunks.len()
+    let vac = idx.chunks.get_cloned(1).unwrap_or(missing_chunk())
+    assert vac.titulo == "Vacaciones y Descansos"
+    assert vac.categoria == Category.Rrhh
+    assert vac.documento == "politicas_rrhh.pdf"
+    }
+}
+
+test "cosine_sim basics and edge cases" {
+    assert cosine_sim([1.0, 0.0], [1.0, 0.0]) == 1.0
+    assert cosine_sim([1.0, 0.0], [0.0, 1.0]) == 0.0
+    assert cosine_sim([1.0, 0.0], [-1.0, 0.0]) == -1.0
+    assert cosine_sim([3.0, 4.0], [3.0, 4.0]) == 1.0
+    assert cosine_sim([1.0, 2.0], [3.0]) == 0.0
+    assert cosine_sim([0.0, 0.0], [1.0, 1.0]) == 0.0
+    let a: Vec<f32> = Vec.new()
+    a.push(3.0)
+    a.push(4.0)
+    let b: Vec<f32> = Vec.new()
+    b.push(4.0)
+    b.push(-3.0)
+    assert cosine_sim(a.view_of(), b.view_of()) == 0.0
+}
+
+test "rank_chunks vector path picks the nearest embedding" {
+    let emb_a: Vec<f32> = Vec.new()
+    emb_a.push(1.0)
+    emb_a.push(0.0)
+    let emb_b: Vec<f32> = Vec.new()
+    emb_b.push(0.7)
+    emb_b.push(0.7)
+    let emb_c: Vec<f32> = Vec.new()
+    emb_c.push(0.0)
+    emb_c.push(1.0)
+    let chunks: Vec<Chunk> = Vec.new()
+    chunks.push(Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "", contenido: "alpha", embedding: emb_a })
+    chunks.push(Chunk { id: 1, documento: "b.pdf", categoria: Category.Nota, titulo: "", contenido: "beta", embedding: emb_b })
+    chunks.push(Chunk { id: 2, documento: "c.pdf", categoria: Category.Rrhh, titulo: "", contenido: "gamma", embedding: emb_c })
+    let idx = RagIndex { chunks: chunks, next_id: 3, using_embeddings: false }
+    let qv: Vec<f32> = Vec.new()
+    qv.push(1.0)
+    qv.push(0.0)
+    let hits = rank_chunks(idx, "alpha", qv.view_of(), 0, 5)
+    assert hits.len() == 2
+    let top = hits.get_cloned(0).unwrap_or(missing_hit())
+    assert top.chunk_id == 0
+    assert top.score == 1.0
+    let second = hits.get_cloned(1).unwrap_or(missing_hit())
+    assert second.chunk_id == 1
+    let filtered = rank_chunks(load_synthetic_index(), "alpha", qv.view_of(), 1, 5)
+    assert filtered.len() == 1
+    assert filtered.get_cloned(0).unwrap_or(missing_hit()).chunk_id == 0
+}
+
+fn load_synthetic_index() -> RagIndex {
+    let emb_a: Vec<f32> = Vec.new()
+    emb_a.push(1.0)
+    emb_a.push(0.0)
+    let emb_b: Vec<f32> = Vec.new()
+    emb_b.push(0.7)
+    emb_b.push(0.7)
+    let emb_c: Vec<f32> = Vec.new()
+    emb_c.push(0.0)
+    emb_c.push(1.0)
+    let chunks: Vec<Chunk> = Vec.new()
+    chunks.push(Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "", contenido: "alpha", embedding: emb_a })
+    chunks.push(Chunk { id: 1, documento: "b.pdf", categoria: Category.Nota, titulo: "", contenido: "beta", embedding: emb_b })
+    chunks.push(Chunk { id: 2, documento: "c.pdf", categoria: Category.Rrhh, titulo: "", contenido: "gamma", embedding: emb_c })
+    RagIndex { chunks: chunks, next_id: 3, using_embeddings: false }
+}
+
+test "rank_chunks lexical path: vacaciones" {
+    provide { std.sys.Host } {
+    let hits = rank_chunks(load_docs_from_disk()?, "vacaciones", [], 0, 3)
+    assert hits.len() >= 1
+    let top = hits.get_cloned(0).unwrap_or(missing_hit())
+    assert top.documento == "politicas_rrhh.pdf"
+    assert top.categoria == Category.Rrhh
+    assert top.titulo == "Vacaciones y Descansos"
+    }
+}
+
+test "rank_chunks lexical path: descuento" {
+    provide { std.sys.Host } {
+    let hits = rank_chunks(load_docs_from_disk()?, "descuento", [], 0, 3)
+    assert hits.len() >= 1
+    let top = hits.get_cloned(0).unwrap_or(missing_hit())
+    assert top.documento == "catalogo_precios.pdf"
+    assert top.categoria == Category.Catalogo
+    }
+}
+
+test "rank_chunks lexical path: factura" {
+    provide { std.sys.Host } {
+    let hits = rank_chunks(load_docs_from_disk()?, "factura", [], 0, 3)
+    assert hits.len() >= 1
+    let top = hits.get_cloned(0).unwrap_or(missing_hit())
+    assert top.documento == "procedimiento_facturacion.pdf"
+    assert top.categoria == Category.Facturacion
+    }
+}
+
+test "rank_chunks lexical path: vpn" {
+    provide { std.sys.Host } {
+    let hits = rank_chunks(load_docs_from_disk()?, "VPN", [], 0, 3)
+    assert hits.len() >= 1
+    let top = hits.get_cloned(0).unwrap_or(missing_hit())
+    assert top.documento == "manual_soporte_ti.pdf"
+    assert top.categoria == Category.SoporteTi
+    assert top.titulo == "Conexion VPN para Trabajo Remoto"
+    }
+}
+
+test "rank_chunks filter_tab restricts the category" {
+    provide { std.sys.Host } {
+    let rrhh = rank_chunks(load_docs_from_disk()?, "horario", [], 1, 3)
+    assert rrhh.len() >= 1
+    assert rrhh.get_cloned(0).unwrap_or(missing_hit()).documento == "politicas_rrhh.pdf"
+    let fact = rank_chunks(load_docs_from_disk()?, "horario", [], 3, 3)
+    assert fact.len() >= 1
+    assert fact.get_cloned(0).unwrap_or(missing_hit()).documento == "procedimiento_facturacion.pdf"
+    }
+}
+
+test "extractive_answer cites the top hit" {
+    provide { std.sys.Host } {
+    let hits = rank_chunks(load_docs_from_disk()?, "vacaciones", [], 0, 3)
+    let answer = extractive_answer("vacaciones", hits.view_of())
+    assert answer.contains("[politicas_rrhh.pdf · Vacaciones y Descansos]")
+    assert answer.contains("Fuente principal: politicas_rrhh.pdf · Vacaciones y Descansos")
+    assert answer.contains("Todo colaborador")
+    }
+}
+
+test "extractive_answer warns when nothing matches" {
+    let answer = extractive_answer("zzqqx", [])
+    assert answer.contains("No encontré coincidencias")
+}
+
+test "embed_texts with stub" {
+    let route = http.StubRoute.text(http.Method.Post, http.StubMatch.Url { url: "http://127.0.0.1:8081/v1/embeddings" }, 200, r#"{"data":[{"index":0,"embedding":[1.0,0.0]},{"index":1,"embedding":[0.0,1.0]}]}"#)
+    let config = http.ClientStubConfig.empty().with_route(route)
+    provide { http.Client.Stub(config) } {
+        let texts: Vec<str> = Vec.new()
+        texts.push("hola")
+        texts.push("mundo")
+        let embs = embed_texts(texts) ?? Vec.new()
+        assert embs.len() == 2
+        let e0 = embs.get_cloned(0).unwrap_or(Vec.new())
+        assert e0.len() == 2
+        assert e0.get_cloned(0).unwrap_or(0.0) == 1.0
+    }
+}
+
+test "index_embeddings sets using_embeddings" {
+    let route = http.StubRoute.text(http.Method.Post, http.StubMatch.Url { url: "http://127.0.0.1:8081/v1/embeddings" }, 200, r#"{"data":[{"index":0,"embedding":[1.0,0.0]}]}"#)
+    let config = http.ClientStubConfig.empty().with_route(route)
+    provide { http.Client.Stub(config) } {
+        let idx = RagIndex { chunks: Vec.new(), next_id: 0, using_embeddings: false }
+        let ch1 = Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "A", contenido: "contenido a", embedding: Vec.new() }
+        idx.chunks.push(ch1)
+        let ok = index_embeddings(mut idx)
+        assert ok == true
+        assert idx.using_embeddings == true
+        let updated = idx.chunks.get_cloned(0).unwrap_or(missing_chunk())
+        assert updated.embedding.len() == 2
+    }
+}
+
+test "search_index uses embeddings when available" {
+    let route = http.StubRoute.text(http.Method.Post, http.StubMatch.Url { url: "http://127.0.0.1:8081/v1/embeddings" }, 200, r#"{"data":[{"index":0,"embedding":[1.0,0.0]}]}"#)
+    let config = http.ClientStubConfig.empty().with_route(route)
+    provide { http.Client.Stub(config) } {
+        let idx = RagIndex { chunks: Vec.new(), next_id: 0, using_embeddings: false }
+        let ch1 = Chunk { id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "A", contenido: "texto a", embedding: Vec.new() }
+        let ch2 = Chunk { id: 1, documento: "b.pdf", categoria: Category.Nota, titulo: "B", contenido: "texto b", embedding: Vec.new() }
+        idx.chunks.push(ch1)
+        idx.chunks.push(ch2)
+        index_embeddings(mut idx)
+        let hits = search_index(idx, "texto a", 0, 2)
+        assert hits.len() >= 1
+    }
+}
+
+test "synthesize_with_llm with stub" {
+    let route = http.StubRoute.text(http.Method.Post, http.StubMatch.Url { url: "http://127.0.0.1:8080/v1/chat/completions" }, 200, r#"{"choices":[{"message":{"role":"assistant","content":"respuesta del LLM"}}]}"#)
+    let config = http.ClientStubConfig.empty().with_route(route)
+    provide { http.Client.Stub(config) } {
+        let hits: Vec<SearchHit> = Vec.new()
+        let hit = SearchHit { chunk_id: 0, documento: "a.pdf", categoria: Category.Rrhh, titulo: "A", contenido: "contenido", score: 0.9 }
+        hits.push(hit)
+        let answer = synthesize_with_llm("test", hits.view_of())
+        assert answer.contains("respuesta del LLM")
+    }
+}
+
+test "add_note creates note with embedding" {
+    let route = http.StubRoute.text(http.Method.Post, http.StubMatch.Url { url: "http://127.0.0.1:8081/v1/embeddings" }, 200, r#"{"data":[{"index":0,"embedding":[0.5,0.5]}]}"#)
+    let config = http.ClientStubConfig.empty().with_route(route)
+    provide { http.Client.Stub(config) } {
+        let idx = RagIndex { chunks: Vec.new(), next_id: 0, using_embeddings: false }
+        let ok = add_note(mut idx, "Titulo", "Contenido")
+        assert ok == true
+        assert idx.chunks.len() == 1
+        let note = idx.chunks.get_cloned(0).unwrap_or(missing_chunk())
+        assert note.titulo == "Titulo"
+        assert note.contenido == "Contenido"
+        assert note.categoria == Category.Nota
+        assert note.embedding.len() == 2
+    }
+}

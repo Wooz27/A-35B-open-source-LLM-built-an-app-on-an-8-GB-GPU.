@@ -1,0 +1,214 @@
+namespace taskflow
+
+@derive(Copy, Eq, std.Show, ui.Choice)
+pub enum Priority { Low, Medium, High }
+
+@derive(Eq)
+pub enum Msg {
+    Edit { title: str }
+    Add {}
+    NewPriority { p: Priority }
+    Filter { index: u64 }
+    Toggle { index: u64 }
+    Delete { index: u64 }
+    ClearCompleted {}
+}
+
+pub struct Task {
+    title: str
+    priority: Priority
+    done: bool
+}
+
+pub struct State {
+    tasks: Vec<Task>
+    filter: u64
+    draft: str
+    new_priority: Priority
+}
+
+pub const ALL: u64 = 0
+pub const PENDING: u64 = 1
+pub const COMPLETED: u64 = 2
+
+pub fn summary(s: State) -> (u64, u64, u64) {
+    let total = s.tasks.len()
+    let pending = 0u64
+    let done = 0u64
+    for i in 0..total {
+        let t = s.tasks[i]
+        if t.done {
+            done += 1
+        } else {
+            pending += 1
+        }
+    }
+    return (total, pending, done)
+}
+
+pub fn add_task(mut s: State) -> bool {
+    let trimmed: str = s.draft.trim()
+    if trimmed.is_empty() {
+        return false
+    }
+    s.tasks.push(Task { title: trimmed, priority: s.new_priority, done: false })
+    s.draft = ""
+    return true
+}
+
+pub fn toggle_task(mut s: State, index: u64) -> bool {
+    if index >= s.tasks.len() {
+        return false
+    }
+    let new_done = !(s.tasks[index].done)
+    s.tasks[index].done = new_done
+    return true
+}
+
+pub fn delete_task(mut s: State, index: u64) -> bool {
+    if index >= s.tasks.len() {
+        return false
+    }
+    let _ = try { s.tasks.remove(index)? } catch { std.NotFound { .. } => Task { title: "", priority: .Low, done: false } }
+    return true
+}
+
+pub fn clear_completed(mut s: State) -> u64 {
+    let before = s.tasks.len()
+    s.tasks.retain(|t| !(t.done))
+    return before - s.tasks.len()
+}
+
+pub fn remaining(s: State) -> u64 {
+    let n = 0u64
+    for i in 0..s.tasks.len() {
+        let t = s.tasks[i]
+        let keep = match s.filter {
+            1 => !t.done
+            2 => t.done
+            _ => true
+        }
+        if keep {
+            n += 1
+        }
+    }
+    return n
+}
+
+
+pub fn visible_count(s: State) -> u64 {
+    let n = 0u64
+    for i in 0..s.tasks.len() {
+        let t = s.tasks[i]
+        let keep = match s.filter {
+            1 => !t.done
+            2 => t.done
+            _ => true
+        }
+        if keep {
+            n += 1
+        }
+    }
+    return n
+}
+
+fn priority_tone(p: Priority) -> ui.kit.BadgeTone {
+    match p {
+        Priority.Low => .Ok
+        Priority.Medium => .Warn
+        Priority.High => .Danger
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let theme = ui.tokens.Theme.Dark
+    let t = ui.Theme.dark()
+    let (total, pending, done) = summary(s)
+    let pct: f32 = if total > 0 { done.to_f32() / total.to_f32() } else { 0.0 }
+
+    let title_st = v.style(ui.Style.plain().with_font(ui.Font.sized(17.0, ui.FACE_MEDIUM)).with_color(t.text))
+    let remain_st = v.style(ui.Style.plain().with_font(ui.Font.sized(12.0, ui.FACE_MEDIUM)).with_color(t.muted))
+    let remain_label = std.text.concat("Remaining ", std.text.show(remaining(s)))
+
+    v.col("s", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }, |mut v| {
+        v.row("header", ui.Box { w: .Fill, align: .Center, gap: 12.0 }, |mut v| {
+            v.text("title", "TaskFlow", title_st)
+            let pill_row = ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }
+            v.row("pills", pill_row, |mut v| {
+                ui.kit.badge(mut v, "pill-total", std.text.concat("Total ", std.text.show(total)), .Neutral, theme)
+                ui.kit.badge(mut v, "pill-pending", std.text.concat("Pending ", std.text.show(pending)), .Warn, theme)
+                ui.kit.badge(mut v, "pill-done", std.text.concat("Done ", std.text.show(done)), .Ok, theme)
+            })
+        })
+        ui.kit.progress_bar(mut v, "progress", pct, 400.0, theme)
+        v.row("input", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0 }, |mut v| {
+            v.field("draft", "Task title", s.draft, ui.FieldSpec { w: .Fill, h: .Fixed { pt: 34.0 } }, |move text| Msg.Edit { title: move text })
+            ui.kit.segments_of<Priority, Msg>(mut v, "prio", s.new_priority, 170.0, theme, { p => Msg.NewPriority { p: p } })
+            let add_spec = ui.kit.ButtonStyle { kind: .Primary, size: .Md }
+            ui.kit.button(mut v, "add", "Add", add_spec, theme, Msg.Add {})
+        })
+        ui.kit.tabs(mut v, "tabs", ["All", "Pending", "Completed"], s.filter, ui.kit.TabVariant.Pill, theme, { i => Msg.Filter { index: i } })
+        v.scroll("list", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }, |mut v| {
+            let visible = visible_count(s)
+            let row_n = 0u64
+            for i in 0..s.tasks.len() {
+                let t = s.tasks[i]
+                let keep = match s.filter {
+                    1 => !(t.done)
+                    2 => t.done
+                    _ => true
+                }
+                if !keep {
+                    continue
+                }
+                let key = std.text.concat("row-", std.text.show(row_n))
+                let _row = v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }, |mut v| {
+                    let state: ui.kit.CheckState = if t.done { .Checked } else { .Unchecked }
+                    let ck_key = std.text.concat("ck-", std.text.show(row_n))
+                    ui.kit.checkbox(mut v, ck_key, t.title, state, Msg.Toggle { index: i }, theme)
+                    ui.kit.badge(mut v, std.text.concat("badge-", std.text.show(row_n)), std.text.show(t.priority), priority_tone(t.priority), theme)
+                    let del_spec = ui.kit.ButtonStyle { kind: .Danger, size: .Sm }
+                    ui.kit.button(mut v, std.text.concat("del-", std.text.show(row_n)), "x", del_spec, theme, Msg.Delete { index: i })
+                })
+                row_n += 1
+            }
+            if visible == 0 {
+                let empty_st = v.style(ui.Style.plain().with_font(ui.Font.sized(12.0, ui.FACE_MEDIUM)).with_color(t.subtle))
+                v.text("empty", "No tasks match the current filter", empty_st)
+            }
+        })
+        v.row("footer", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 10.0 }, |mut v| {
+            v.text("remaining", remain_label, remain_st)
+            let clear_spec = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: done == 0 }
+            ui.kit.button(mut v, "clear", "Clear Completed", clear_spec, theme, Msg.ClearCompleted {})
+        })
+    })
+}
+
+fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) -> () {
+    match move msg {
+        Msg.Edit { title } => s.draft = move title
+        Msg.Add {} => { let _ = add_task(mut s) }
+        Msg.NewPriority { p } => s.new_priority = p
+        Msg.Filter { index } => s.filter = index
+        Msg.Toggle { index } => { let _ = toggle_task(mut s, index) }
+        Msg.Delete { index } => { let _ = delete_task(mut s, index) }
+        Msg.ClearCompleted {} => { let _ = clear_completed(mut s) }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        let tasks = Vec<Task>.with_capacity(4)
+        tasks.push(Task { title: "Review project roadmap with team", priority: .Medium, done: false })
+        tasks.push(Task { title: "Draft release notes", priority: .High, done: false })
+        tasks.push(Task { title: "Fix crash on startup", priority: .High, done: true })
+        tasks.push(Task { title: "Update dependencies", priority: .Low, done: true })
+        ui.app.run("TaskFlow", 760.0, 580.0, State {
+            tasks: tasks,
+            filter: 0,
+            draft: "",
+            new_priority: .Medium,
+        }, draw, on)
+    }
+}

@@ -1,0 +1,148 @@
+
+=== Q1_RRHH [EVAL_ONLY] exit=0 time=0.01s ===
+STDOUT:
+Top-3 (embeddings: true): [0.61330694] politicas_rrhh.pdf | Vacaciones y Descansos
+[0.607589] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.6010696] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+
+Respuesta:
+Consulta: «¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?»
+Fuente: [politicas_rrhh.pdf · Vacaciones y Descansos]
+Todo colaborador con mas de 1 ano de antiguedad tiene derecho a 12 dias habiles de
+
+
+
+
+
+STDERR:
+
+
+=== Q1_RRHH [EVAL_LLM] exit=0 time=23.35s ===
+STDOUT:
+Top-3 (embeddings: true): [0.61330694] politicas_rrhh.pdf | Vacaciones y Descansos
+[0.607589] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.6010696] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+
+Respuesta:
+No existe información suficiente en los fragmentos citados. [politicas_rrhh.pdf · Vacaciones y Descansos] solo indica que todo colaborador con más de 1 año de antigüedad tiene derecho a 12 días hábiles, pero no especifica los días de vacaciones para el primer año ni los días de anticipación con los que se piden. [procedimiento_facturacion.pdf · Notas de Credito y Cancelaciones] y [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones] no aportan datos sobre vacaciones.
+
+STDERR:
+
+
+=== Q2_PRECIOS [EVAL_ONLY] exit=0 time=0.01s ===
+STDOUT:
+Top-3 (embeddings: true): [0.7364815] catalogo_precios.pdf | Descuentos por Volumen
+[0.66780585] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.6651856] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+Consulta: «Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?»
+Fuente: [catalogo_precios.pdf · Descuentos por Volumen]
+Compras entre 0,000 y 9,999 MXN reciben 6% de descuento directo. Compras entre
+
+
+
+
+STDERR:
+
+
+=== Q2_PRECIOS [EVAL_LLM] exit=0 time=17.83s ===
+STDOUT:
+Top-3 (embeddings: true): [0.7364815] catalogo_precios.pdf | Descuentos por Volumen
+[0.66780585] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.6651856] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+No existe información suficiente en los fragmentos citados para responder. [catalogo_precios.pdf · Descuentos por Volumen] solo indica que compras entre 0,000 y 9,999 MXN reciben 6% de descuento directo; el fragmento se corta en “Compras entre”, sin especificar el rango que incluye $65,000 MXN ni el porcentaje aplicable. Tampoco hay fragmento que indique qué tipo de envío aplica para esa compra. [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0] y [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago] no aportan datos de envío. Por tanto, no puedo afirmar el porcentaje de descuento ni el tipo de envío para $65,000 MXN.
+
+STDERR:
+
+
+=== Q3_CFDI [EVAL_ONLY] exit=0 time=0.01s ===
+STDOUT:
+Top-3 (embeddings: true): [0.6801968] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.652607] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+[0.63720715] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+
+Respuesta:
+Consulta: «¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?»
+Fuente: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0]
+Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal
+
+
+
+
+STDERR:
+
+
+=== Q3_CFDI [EVAL_LLM] exit=0 time=12.23s ===
+STDOUT:
+Top-3 (embeddings: true): [0.6801968] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.652607] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+[0.63720715] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+
+Respuesta:
+Según [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0], la empresa pide al cliente enviar su **Constancia de Situación Fiscal** para emitir una factura CFDI 4.0.
+
+No existe información en los fragmentos sobre el **plazo máximo de emisión** de la factura; por tanto, no puedo indicar un plazo.
+
+STDERR:
+
+
+=== Q4_TI_VPN [EVAL_ONLY] exit=0 time=0.01s ===
+STDOUT:
+Top-3 (embeddings: true): [0.77688926] manual_soporte_ti.pdf | Conexion VPN para Trabajo Remoto
+[0.6533624] politicas_rrhh.pdf | Incapacidades y Permisos
+[0.6321131] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+
+Respuesta:
+Consulta: «¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?»
+Fuente: [manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto]
+Para acceder al ERP interno desde home office es obligatorio conectarse a la VPN
+
+
+
+STDERR:
+
+
+=== Q4_TI_VPN [EVAL_LLM] exit=0 time=16.97s ===
+STDOUT:
+Top-3 (embeddings: true): [0.77688926] manual_soporte_ti.pdf | Conexion VPN para Trabajo Remoto
+[0.6533624] politicas_rrhh.pdf | Incapacidades y Permisos
+[0.6321131] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+
+Respuesta:
+Desde home office, debes conectarte a la VPN para acceder al ERP interno [manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto].
+
+Sobre lo que está prohibido en Wi-Fi público, no existe información en los fragmentos citados.
+
+STDERR:
+
+
+=== Q5_OUT_OF_DOMAIN [EVAL_ONLY] exit=0 time=0.01s ===
+STDOUT:
+Top-3 (embeddings: true): [0.62385565] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+[0.61468863] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+[0.5918642] manual_soporte_ti.pdf | Respaldos e Incidentes
+
+Respuesta:
+Consulta: «¿Cuál es el precio del servicio de mantenimiento de elevadores?»
+Fuente: [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago]
+Los clientes nuevos pagan de contado por transferencia SPEI o tarjeta. A partir
+
+
+
+STDERR:
+
+
+=== Q5_OUT_OF_DOMAIN [EVAL_LLM] exit=0 time=12.05s ===
+STDOUT:
+Top-3 (embeddings: true): [0.62385565] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+[0.61468863] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+[0.5918642] manual_soporte_ti.pdf | Respaldos e Incidentes
+
+Respuesta:
+No existe información sobre el precio del servicio de mantenimiento de elevadores en los fragmentos citados. [procedimiento_facturacion.pdf · Condiciones de Credito y Plazos de Pago], [politicas_rrhh.pdf · Horario Laboral y Trabajo Hibrido] y [manual_soporte_ti.pdf · Respaldos e Incidentes] no incluyen ese dato.
+
+STDERR:
+

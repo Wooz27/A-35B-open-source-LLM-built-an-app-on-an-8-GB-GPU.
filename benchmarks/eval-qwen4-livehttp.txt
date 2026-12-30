@@ -1,0 +1,195 @@
+
+=== Q1_RRHH [LIVE_HTTP_LLM] exit=0 time=50.94s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+
+Top-3 resultados:
+[0.4125] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+[0.39999998] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+[0.35] politicas_rrhh.pdf | Vacaciones y Descansos
+
+Respuesta:
+No hay información suficiente para responder a tu consulta.
+
+El único contenido que se me proporcionó corresponde a tiempos de entrega y devoluciones, no a política de vacaciones:
+
+> "Pedidos confirmados antes de las 14:00 horas se despachan el mismo día hábil. Entrega local en 24 horas y foránea de 2 a 4 días hábiles. Se aceptan devoluciones dentro de los primeros 15 días naturales con empaque intacto y sin uso." [catalogo_precios.pdf · Tiempos de Entrega y Devoluciones]
+
+Ese texto no menciona los días de vacaciones del primer año ni el plazo de anticipación para solicitarlas.
+
+El documento que probablemente contiene esa información es [politicas_rrhh.pdf · Vacaciones y Descansos], pero su contenido no fue incluido en el contexto disponible. Te sugiero consultar ese documento directamente (o proporcionarme su texto) para poder darte el dato exacto sobre los días de vacaciones y el plazo de solicitud.
+
+STDERR:
+
+
+=== Q2_PRECIOS [LIVE_HTTP_LLM] exit=0 time=57.54s ===
+STDOUT:
+PyME-RAG
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+
+Top-3 resultados:
+[0.43157893] catalogo_precios.pdf | Descuentos por Volumen
+[0.37894735] procedimiento_facturacion.pdf | Notas de Credito y Cancelaciones
+[0.37894735] procedimiento_facturacion.pdf | Condiciones de Credito y Plazos de Pago
+
+Respuesta:
+## Respuesta: no hay información suficiente
+
+La consulta no puede resolverse con el contexto disponible, y la razón es la siguiente:
+
+**El problema está en los rangos, no en la consulta.** La fuente [catalogo_precios.pdf · Descuentos por Volumen] describe tres niveles de descuento, pero los montos límite están incompletos (faltan dígitos):
+
+| Nivel | Rango citado tal como aparece | Descuento | Envío |
+|---|---|---|---|
+| 1 | "entre 0,000 y 9,999 MXN" | 6% | (no se indica) |
+| 2 | "entre 0,000 y 9,999 MXN" | 10% | gratis en zona metropolitana |
+| 3 | "de 00,000 MXN o más" | 15% | gratis a todo el país |
+
+Con $65,000 MXN el cliente cae claramente en un rango de cinco dígitos, pero los textos disponibles no permiten saber si ese valor pertenece al nivel 2 o al nivel 3:
+
+
+
+STDERR:
+
+
+=== Q3_CFDI [LIVE_HTTP_LLM] exit=0 time=19.67s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Qué documentos pide la empresa para emitir una factura CFDI 4.0 y cuál es el plazo máximo de emisión?
+
+Top-3 resultados:
+[0.6703406] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.629911] politicas_rrhh.pdf | Reembolso de Viaticos
+[0.58120173] manual_soporte_ti.pdf | Acceso a Correo y Contrasenas
+
+Respuesta:
+## Requisitos para emitir una factura CFDI 4.0
+
+**Qué debe enviar el cliente**
+
+Para que la empresa pueda emitir la factura, el cliente debe remitir la siguiente información al correo **facturacion@suministrosnorte.mx**:
+
+1. **Constancia de Situación Fiscal actualizada** (el único documento propiamente dicho).
+2. **Uso de CFDI** que desea aplicar.
+3. **Método de pago**.
+
+**Plazos**
+
+- **Solicitud:** el envío de los datos debe realizarse **dentro del mismo mes calendario de la compra**.
+- **Emisión:** el tiempo máximo de emisión de la factura es de **24 horas hábiles**.
+
+**Nota importante:** conviene distinguir ambos plazos, ya que la ventana para *pedir* la factura (mismo mes de la compra) es más amplia que el plazo de *respuesta* de la empresa (24 horas hábiles una vez recibida la solicitud con los datos completos).
+
+Fuente: [procedimiento_facturacion.pdf · Emision de Facturas CFDI 4.0]
+
+Si necesitas el detalle de cómo se calculan las "horas hábiles" (exclusión de fines de semana o días festivos), el contexto no contiene esa información.
+
+STDERR:
+
+
+=== Q4_TI_VPN [LIVE_HTTP_LLM] exit=0 time=9.54s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cómo debo conectarme al ERP desde home office y qué está prohibido en Wi-Fi público?
+
+Top-3 resultados:
+[0.7645947] manual_soporte_ti.pdf | Conexion VPN para Trabajo Remoto
+[0.6483869] manual_soporte_ti.pdf | Acceso a Correo y Contrasenas
+[0.64759254] manual_soporte_ti.pdf | Respaldos e Incidentes
+
+Respuesta:
+## Conexión al ERP desde home office
+
+Para acceder al ERP interno desde tu casa, es **obligatorio** conectarte a la **VPN corporativa WireGuard** con el perfil que te asignó el área de TI. No debes acceder al sistema sin esta conexión.
+
+## Prohibiciones en redes Wi-Fi públicas
+
+Está **prohibido compartir archivos de clientes en redes Wi-Fi públicas sin tener la VPN activa**. Es decir, si estás en una red pública (café, aeropuerto, hotel, etc.) y no cuentas con la VPN encendida, no debes manipular ni transferir información de clientes.
+
+## Resumen práctico
+
+| Situación | Acción requerida |
+|---|---|
+| Trabajo remoto con acceso al ERP | Conectar VPN WireGuard con el perfil asignado por TI |
+| Red Wi-Fi pública + archivos de clientes | Solo permitido con VPN activa |
+
+**Recomendación:** antes de trabajar en cualquier red externa, verifica que la VPN esté conectada y funcionando; de lo contrario, no accedas al ERP ni manejes documentación de clientes.
+
+Fuente: [manual_soporte_ti.pdf · Conexion VPN para Trabajo Remoto]
+
+STDERR:
+
+
+=== Q5_OUT_OF_DOMAIN [LIVE_HTTP_LLM] exit=0 time=10.20s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuál es el precio del servicio de mantenimiento de elevadores?
+
+Top-3 resultados:
+[0.56027025] manual_soporte_ti.pdf | Respaldos e Incidentes
+[0.5464384] politicas_rrhh.pdf | Vacaciones y Descansos
+[0.5401591] manual_soporte_ti.pdf | Acceso a Correo y Contrasenas
+
+Respuesta:
+No hay información suficiente para responder a esta consulta.
+
+El contexto disponible se refiere exclusivamente a temas de soporte técnico de TI:
+
+- **Respaldos e Incidentes**: describe la política de respaldos automáticos diarios a las 02:00 AM con retención de 30 días, y el protocolo ante sospecha de phishing o malware (desconectar el equipo de la red y notificar a TI en menos de 30 minutos) [manual_soporte_ti.pdf · Respaldos e Incidentes].
+- **Acceso a Correo y Contraseñas** [manual_soporte_ti.pdf · Acceso a Correo y Contrasenas].
+- **Vacaciones y Descansos** [politicas_rrhh.pdf · Vacaciones y Descansos].
+
+Ninguno de estos documentos contiene datos sobre servicios de mantenimiento de elevadores, sus costos o proveedores asociados. Para obtener esa información, sería necesario consultar el área correspondiente (por ejemplo, contratos de mantenimiento, documentos de administración o compras, o el manual de seguridad y mantenimiento de instalaciones), que no está incluido en el contexto proporcionado.
+
+STDERR:
+
+
+=== Q1_RRHH_WARM [LIVE_HTTP_LLM] exit=0 time=9.96s ===
+STDOUT:
+PyME-RAG
+Consulta: ¿Cuántos días de vacaciones corresponden al primer año y con cuántos días de anticipación se piden?
+
+Top-3 resultados:
+[0.6706518] politicas_rrhh.pdf | Vacaciones y Descansos
+[0.61355096] politicas_rrhh.pdf | Incapacidades y Permisos
+[0.53528583] politicas_rrhh.pdf | Horario Laboral y Trabajo Hibrido
+
+Respuesta:
+**Respuesta:**
+
+- **Días de vacaciones:** 12 días hábiles de vacaciones pagadas en el primer año. Además, se aumentan 2 días por cada año adicional de antigüedad, hasta llegar a un máximo de 20 días.
+- **Anticipación de la solicitud:** las solicitudes deben enviarse con al menos **15 días de anticipación** al correo rrhh@suministrosnorte.mx, para la aprobación del supervisor directo.
+
+Fuente: [politicas_rrhh.pdf · Vacaciones y Descansos]
+
+STDERR:
+
+
+=== Q2_PRECIOS_WARM [LIVE_HTTP_LLM] exit=0 time=16.92s ===
+STDOUT:
+PyME-RAG
+Consulta: Si un cliente compra $65,000 MXN, ¿qué porcentaje de descuento por volumen y qué tipo de envío aplica?
+
+Top-3 resultados:
+[0.70688474] catalogo_precios.pdf | Descuentos por Volumen
+[0.64975685] procedimiento_facturacion.pdf | Emision de Facturas CFDI 4.0
+[0.6089071] catalogo_precios.pdf | Tiempos de Entrega y Devoluciones
+
+Respuesta:
+**No hay información suficiente para responder con certeza.**
+
+El contexto disponible ([catalogo_precios.pdf · Descuentos por Volumen]) describe tres niveles de descuento, pero los montos límite aparecen truncados o incompletos:
+
+| Nivel | Rango indicado | Beneficio |
+|---|---|---|
+| 1 | "entre 0,000 y 9,999 MXN" | 6% de descuento directo |
+| 2 | "entre 0,000 y 9,999 MXN" | 10% de descuento directo + envío gratis en zona metropolitana |
+| 3 | "de 00,000 MXN o más" | 15% de descuento directo + envío gratis a todo el país |
+
+Como los umbrales inferiores están corruptos (faltan los dígitos de las cifras de mil y de los cientos de miles), no es posible verificar si una compra de **$65,000 MXN** cae en el nivel 2 (10% + envío gratuito solo en zona metropolitana) o en el nivel 3 (15% + envío gratuito a todo el país). El único dato legible es el techo de los dos primeros niveles: 9,999 MXN, que queda muy por debajo de 65,000, pero el inicio del tercer nivel ("00,000 MXN o más") no permite confirmar el corte.
+
+**Qué se necesita para responder:** los montos completos de los rangos en el documento original. Si el tercer nivel comienza en 50,0
+
+STDERR:
+

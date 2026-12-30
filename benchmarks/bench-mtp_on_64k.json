@@ -1,0 +1,35 @@
+{
+  "label": "mtp_on_64k",
+  "results": [
+    {
+      "name": "short_coding",
+      "prompt_tokens": 61,
+      "completion_tokens": 512,
+      "wall_s": 14.022,
+      "ttft_s": 1.266,
+      "decode_s": 12.756,
+      "prefill_tok_s": 48.2,
+      "decode_tok_s": 40.14
+    },
+    {
+      "name": "medium_2k_ctx",
+      "prompt_tokens": 3532,
+      "completion_tokens": 512,
+      "wall_s": 20.953,
+      "ttft_s": 5.098,
+      "decode_s": 15.855,
+      "prefill_tok_s": 692.8,
+      "decode_tok_s": 32.29
+    },
+    {
+      "name": "long_10k_ctx",
+      "prompt_tokens": 18133,
+      "completion_tokens": 384,
+      "wall_s": 36.404,
+      "ttft_s": 25.442,
+      "decode_s": 10.962,
+      "prefill_tok_s": 712.7,
+      "decode_tok_s": 35.03
+    }
+  ]
+}

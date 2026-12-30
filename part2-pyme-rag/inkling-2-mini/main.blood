@@ -1,0 +1,204 @@
+namespace pymerag
+
+@derive(Eq)
+pub enum Msg {
+    SetQuery(str),
+    Search,
+    Synthesize,
+    Reindex,
+    SetTab(u64),
+    QuickQuery(str),
+    SetNoteTitle(str),
+    SetNoteContent(str),
+    AddNote,
+}
+
+pub struct GuiState {
+    idx: RagIndex,
+    query: str,
+    hits: Vec<SearchHit>,
+    tab: u64,
+    answer: str,
+    mode: str,
+    using_embeddings: bool,
+    note_title: str,
+    note_content: str,
+}
+
+fn search_and_answer(mut s: GuiState, query: str, use_llm: bool) needs { http.Client } {
+    let hits = search_index(s.idx, query, s.tab, 6)
+    s.query = query.clone()
+    s.hits = hits.clone()
+    if use_llm {
+        s.answer = synthesize_with_llm(query, hits.view_of())
+        s.mode = "Vectorial + IA"
+    } else {
+        s.answer = extractive_answer(query, hits.view_of())
+        s.mode = "Vectorial Extractivo"
+    }
+}
+
+fn handle_msg(mut s: GuiState, move msg: Msg) needs { http.Client } {
+    match move msg {
+        Msg.SetQuery(text) => s.query = text,
+        Msg.Search => search_and_answer(mut s, s.query.clone(), false),
+        Msg.Synthesize => search_and_answer(mut s, s.query.clone(), true),
+        Msg.Reindex => {
+            let ok = index_embeddings(mut s.idx)
+            s.using_embeddings = ok
+            search_and_answer(mut s, s.query.clone(), false)
+        },
+        Msg.SetTab(i) => {
+            s.tab = i
+            search_and_answer(mut s, s.query.clone(), false)
+        },
+        Msg.QuickQuery(q) => search_and_answer(mut s, q.clone(), false),
+        Msg.SetNoteTitle(t) => s.note_title = t,
+        Msg.SetNoteContent(c) => s.note_content = c,
+        Msg.AddNote => {
+            if add_note(mut s.idx, s.note_title, s.note_content) {
+                s.note_title = ""
+                s.note_content = ""
+                s.using_embeddings = s.idx.using_embeddings
+                search_and_answer(mut s, s.query.clone(), false)
+            }
+        },
+    }
+}
+
+fn draw(s: GuiState, mut v: ui.View<Msg>) {
+    let th = ui.tokens.Theme.Dark
+    let pal = ui.Theme.dark()
+    let st_plain = v.style(ui.Style.plain().with_font(ui.Font.sized(13.0, 0)).with_color(pal.text))
+    let st_muted = v.style(ui.Style.plain().with_font(ui.Font.sized(11.5, 1)).with_color(pal.muted))
+    let st_title = v.style(ui.Style.plain().with_font(ui.Font.sized(20.0, 0)).with_color(pal.accent))
+    let st_body = v.style(ui.Style.plain().with_font(ui.Font.sized(12.0, 0)).with_color(pal.text))
+
+    v.col("root", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0), gap: 10.0 }) { mut v =>
+        v.row("header", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+            v.text("title", "PyME-RAG — Suministros del Norte", st_title)
+            let doc_count: u64 = 0
+            for c in s.idx.chunks { doc_count += 1 }
+            ui.kit.badge(mut v, "badge_docs", "${doc_count} fragmentos", .Neutral, th)
+            let frag_count = s.idx.chunks.len()
+            ui.kit.badge(mut v, "badge_frag", "${frag_count} fragmentos", .Accent, th)
+            if s.using_embeddings {
+                ui.kit.badge(mut v, "badge_status", "Embeddings: WeMM-Omni CPU", .Ok, th)
+            } else {
+                ui.kit.badge(mut v, "badge_status", "Modo léxico", .Warn, th)
+            }
+        }
+        v.row("query", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            v.field("query", "Pregunta sobre vacaciones, precios, facturas o TI...", s.query.clone(), ui.FieldSpec { w: .Fill, h: .Fixed { pt: 34.0 } }, |move text| Msg.SetQuery(text))
+            ui.kit.button(mut v, "btn_buscar", "Buscar", ui.kit.ButtonStyle { kind: .Primary, size: .Md }, th, Msg.Search)
+            ui.kit.button(mut v, "btn_synth", "Sintetizar con IA", ui.kit.ButtonStyle { kind: .Secondary, size: .Md }, th, Msg.Synthesize)
+            ui.kit.button(mut v, "btn_reindex", "Reindexar", ui.kit.ButtonStyle { kind: .Ghost, size: .Md }, th, Msg.Reindex)
+        }
+        v.row("quick", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            ui.kit.button(mut v, "q_vac", "¿Vacaciones?", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickQuery("¿Vacaciones?"))
+            ui.kit.button(mut v, "q_desc", "¿Descuentos?", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickQuery("¿Descuentos?"))
+            ui.kit.button(mut v, "q_cfi", "¿Facturación CFDI?", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickQuery("¿Facturación CFDI?"))
+            ui.kit.button(mut v, "q_vpn", "¿Uso de VPN?", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, th, Msg.QuickQuery("¿Uso de VPN?"))
+        }
+        ui.kit.tabs(mut v, "tabs", ["Todas", "RRHH", "Catálogo", "Facturación", "Soporte TI"], s.tab, ui.kit.TabVariant.Pill, th, |i| Msg.SetTab(i))
+        ui.kit.card(mut v, "answer", 12.0, 8.0, 8.0, th) { mut v =>
+            v.row("ans_header", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                ui.kit.section_heading(mut v, "ans_title", "Respuesta fundamentada", th)
+                ui.kit.badge(mut v, "ans_mode", s.mode.clone(), .Accent, th)
+            }
+            v.text("ans_body", s.answer.clone(), st_body)
+        }
+        v.scroll("hits", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+            ui.kit.section_heading(mut v, "hits_title", "Fragmentos recuperados", th)
+            for h in s.hits {
+                v.col("chunk-${h.chunk_id}", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                    v.row("chunk-head-${h.chunk_id}", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+                        v.text("chunk-titulo-${h.chunk_id}", h.titulo.clone(), st_plain)
+                        ui.kit.badge(mut v, "chunk-cat-${h.chunk_id}", category_label(h.categoria).clone(), .Accent, th)
+                        ui.kit.badge(mut v, "chunk-doc-${h.chunk_id}", h.documento.clone(), .Neutral, th)
+                        ui.kit.badge(mut v, "chunk-score-${h.chunk_id}", "${h.score}", .Ok, th)
+                    }
+                    v.text("chunk-body-${h.chunk_id}", h.contenido.clone(), st_muted)
+                }
+            }
+        }
+        ui.kit.card(mut v, "note", 12.0, 8.0, 8.0, th) { mut v =>
+            ui.kit.section_heading(mut v, "note_title", "Agregar nota al índice", th)
+            v.row("note_row", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                v.field("note_title_field", "Título", s.note_title.clone(), ui.FieldSpec { w: .Fixed { pt: 180.0 }, h: .Fixed { pt: 30.0 } }, |move text| Msg.SetNoteTitle(text))
+                v.field("note_content_field", "Contenido", s.note_content.clone(), ui.FieldSpec { w: .Fill, h: .Fixed { pt: 30.0 } }, |move text| Msg.SetNoteContent(text))
+                ui.kit.button(mut v, "note_add", "Indexar nota", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, th, Msg.AddNote)
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env } fails { std.sys.IoError, std.Malformed, pdf.Error } {
+    let args = std.os.args()
+    let eval_idx: u64 = 0
+    let eval_found = false
+    let llm = false
+    for i in 0..args.len() {
+        if args[i] == "--eval" { eval_idx = i + 1; eval_found = true }
+        else if args[i] == "--llm" { llm = true }
+    }
+    let note_idx: u64 = 0
+    let note_found = false
+    for i in 0..args.len() {
+        if args[i] == "--note" { note_idx = i + 1; note_found = true }
+    }
+    provide { std.sys.Host, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_http: true, allow_private_ips: true }), ui.WindowHost } {
+        if note_found && note_idx + 1 < args.len() {
+            let note_titulo = args[note_idx]
+            let note_contenido = args[note_idx + 1]
+            let idx: RagIndex = load_docs_from_disk()?
+            let ok = add_note(mut idx, note_titulo, note_contenido)
+            if !ok { return 1u8 }
+            std.sys.Stdio.write_out("Nota agregada: ${note_titulo} (${idx.chunks.len()} chunks)\n")?
+            return 0u8
+        }
+        if eval_found {
+        if eval_idx >= args.len() { return 1u8 }
+        let query = args[eval_idx]
+        let idx: RagIndex = load_docs_from_disk()?
+            let indexed = index_embeddings(mut idx)
+            let hits = search_index(idx, query, 0, 3)
+            let out = std.bytes.Bytes.new()
+            out.push_str("Top-3 (embeddings: ${indexed}): ")
+            for h in hits {
+                let line = "[${h.score}] ${h.documento} | ${h.titulo}"
+                out.push_str(line)
+                out.push_str("\n")
+            }
+            let answer = if llm {
+                synthesize_with_llm(query, hits.view_of())
+            } else {
+                extractive_answer(query, hits.view_of())
+            }
+            out.push_str("\nRespuesta:\n")
+            out.push_str(answer)
+            out.push_str("\n")
+            std.sys.Stdio.write_out(out.view_of())?
+            return 0u8
+        }
+        let idx: RagIndex = load_docs_from_disk()?
+        let ok = index_embeddings(mut idx)
+        let query = "¿Cuántos días de vacaciones corresponden?"
+        let hits = search_index(idx, query, 0, 6)
+        let answer = extractive_answer(query, hits.view_of())
+        let state = GuiState {
+            idx: idx,
+            query: query.clone(),
+            hits: hits.clone(),
+            tab: 0,
+            answer: answer.clone(),
+            mode: "Vectorial Extractivo",
+            using_embeddings: ok,
+            note_title: "",
+            note_content: "",
+        }
+        ui.app.run("PyME-RAG — Suministros del Norte", 980.0, 700.0, state, draw, |mut s, move msg, mut _cmds| {
+            handle_msg(mut s, move msg)
+        })
+    }
+}

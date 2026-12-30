@@ -1,0 +1,101 @@
+pub enum Msg {
+    Draft(str)
+    Add
+    Toggle(u64)
+    Remove(u64)
+    Filter(u64)
+    ClearDone
+}
+
+fn prio_label(p: Priority) -> str {
+    match p {
+        Priority.Low => "Low"
+        Priority.Medium => "Med"
+        Priority.High => "High"
+    }
+}
+
+fn prio_tone(p: Priority) -> ui.kit.BadgeTone {
+    match p {
+        Priority.Low => ui.kit.BadgeTone.Neutral
+        Priority.Medium => ui.kit.BadgeTone.Accent
+        Priority.High => ui.kit.BadgeTone.Danger
+    }
+}
+
+fn draw(s: AppState, mut v: ui.View<Msg>) {
+    let th = ui.tokens.Theme.Dark
+    let pal = ui.Theme.dark()
+    let (total, pending, done) = counts(s)
+    let summary: str = "$total tasks · $pending open · $done done"
+    let big_st = v.style(ui.Style.plain().with_font(ui.Font.sized(26.0, 0)).with_color(pal.text))
+    let muted_st = v.style(ui.Style.plain().with_font(ui.Font.sized(12.0, 0)).with_color(pal.muted))
+    let row_st = v.style(ui.Style.plain().with_font(ui.Font.sized(13.0, 0)).with_color(pal.text))
+    let done_st = v.style(ui.Style.plain().with_font(ui.Font.sized(13.0, 0)).with_color(pal.muted))
+
+    v.col("root", ui.Box { pad: ui.Insets.all(16.0), gap: 12.0 }) { mut v =>
+        v.text("title", "TaskFlow", big_st)
+        v.text("summary", summary, muted_st)
+        ui.kit.progress_bar(mut v, "progress", progress(s), 0.0, th)
+
+        ui.kit.section_heading(mut v, "new_heading", "New task", th)
+        ui.kit.card(mut v, "new_card", 12.0, 8.0, 8.0, th) { mut v =>
+            v.row("new_row", ui.Box { gap: 8.0 }) { mut v =>
+                v.field("draft", "What needs doing?", s.draft.clone(), ui.FieldSpec { w: ui.Sizing.fill(), h: ui.Sizing.fixed(34.0) }, |move text| Msg.Draft(text))
+                ui.kit.button(mut v, "add", "Add", ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Primary, size: ui.kit.ButtonSize.Md }, th, Msg.Add)
+            }
+        }
+
+        ui.kit.tabs(mut v, "filters", ["All", "Pending", "Completed"], filter_index(s.filter), ui.kit.TabVariant.Underline, th, |i| Msg.Filter(i))
+
+        ui.kit.card(mut v, "list_card", 12.0, 8.0, 8.0, th) { mut v =>
+            ui.kit.section_heading(mut v, "list_heading", "Tasks", th)
+            v.scroll("list", ui.Box { gap: 8.0 }) { mut v =>
+                if visible_count(s) == 0 {
+                    v.text("empty", "Nothing here — add a task above.", muted_st)
+                } else {
+                    for i in 0u64..s.tasks.len() {
+                        if matches(s.tasks[i], s.filter) {
+                            let id: u64 = s.tasks[i].id
+                            let title: str = s.tasks[i].title.clone()
+                            let finished: bool = s.tasks[i].done
+                            let st: ui.StyleId = if finished { done_st } else { row_st }
+                            v.row("task-$id", ui.Box { gap: 8.0 }) { mut v =>
+                                ui.kit.checkbox(mut v, "check-$id", "", if finished { ui.kit.CheckState.Checked } else { ui.kit.CheckState.Unchecked }, Msg.Toggle(id), th)
+                                v.text("title-$id", title, st)
+                                ui.kit.badge(mut v, "prio-$id", prio_label(s.tasks[i].priority), prio_tone(s.tasks[i].priority), th)
+                                ui.kit.button(mut v, "del-$id", "Delete", ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Ghost, size: ui.kit.ButtonSize.Sm }, th, Msg.Remove(id))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        v.row("footer", ui.Box { gap: 8.0 }) { mut v =>
+            ui.kit.button(mut v, "clear", "Clear done", ui.kit.ButtonStyle { kind: ui.kit.ButtonKind.Secondary, size: ui.kit.ButtonSize.Sm }, th, Msg.ClearDone)
+            v.text("hint", "Check the box to finish a task", muted_st)
+        }
+    }
+}
+
+fn on(mut s: AppState, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.Draft(text) => s.draft = text
+        Msg.Add => {
+            let text: str = s.draft.clone()
+            s.draft = ""
+            let _ = add_task(mut s, text)
+        }
+        Msg.Toggle(id) => { let _ = toggle_task(mut s, id) }
+        Msg.Remove(id) => { let _ = remove_task(mut s, id) }
+        Msg.Filter(i) => s.filter = filter_from_index(i)
+        Msg.ClearDone => { let _ = clear_completed(mut s) }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.app.run("TaskFlow", 760.0, 580.0, seed(), draw, on)
+    }
+}

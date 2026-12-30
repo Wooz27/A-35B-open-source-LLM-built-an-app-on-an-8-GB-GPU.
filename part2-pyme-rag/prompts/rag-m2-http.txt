@@ -1,0 +1,20 @@
+Hito 2 de 3 — **PyME-RAG** en Blood 0.0.26: **Agregar APIs HTTP compartidas (`:8081/v1/embeddings` y `:8080/v1/chat/completions`), `add_note`, y CLI `--eval`**.
+(NO escribas la interfaz gráfica todavía — eso va en el Hito 3.)
+
+Lee `./BLOOD_API_CHEATSHEET.md` y `./rag.blood` (ya compila y pasa tests del Hito 1) y agrega:
+1. En `rag.blood` (o `api.blood` en `namespace pymerag`):
+   - Structs `@derive(std.Json)` para `/v1/embeddings` (`model: "tencent/WeMM-Embedding-Omni-0.9B"`, `dimensions: 256`) y `/v1/chat/completions` (`model: "strata"`, `temperature: 0.2`, `max_tokens: 512`, `stream: false`).
+   - `pub fn embed_texts(texts: Vec<str>) -> Vec<Vec<f32>> needs { http.Client } fails { http.ClientError }` contra `POST http://127.0.0.1:8081/v1/embeddings`.
+   - `pub fn index_embeddings(mut idx: RagIndex) -> bool needs { http.Client }` (indexa en lote todos los chunks; si falla devuelve `false` sin crashear).
+   - `pub fn search_index(idx: RagIndex, query: str, filter_tab: u64, top_k: u64) -> Vec<SearchHit> needs { http.Client }` (si `idx.using_embeddings`, embebe `query` vía `:8081` y llama `rank_chunks`; si falla usa `rank_chunks` en modo léxico).
+   - `pub fn synthesize_with_llm(query: str, hits: [SearchHit]) -> str needs { http.Client }` contra `POST http://127.0.0.1:8080/v1/chat/completions` con `.with_bearer("strata-local")?`, pidiendo en el system prompt responder SOLO en español según los fragmentos citando `[documento · titulo]` y avisar si no existe información; si falla devuelve `extractive_answer(query, hits)`.
+   - `pub fn add_note(mut idx: RagIndex, titulo: str, contenido: str) -> bool needs { http.Client }` (rechaza vacíos, agrega `Category.Nota`, calcula su embedding vía `:8081` si está disponible).
+2. En `rag_tests.blood`: agrega tests usando `http.Client.Stub(.empty())` + `http.ClientStubCtrl.on_post(...)` para verificar `embed_texts`, `synthesize_with_llm` y `add_note`.
+3. En `main.blood`: implementa `--eval "pregunta"` (y `--llm` opcional) dentro de `provide { http.Client.Host } { ... }`: carga `./docs/`, llama `index_embeddings`, ejecuta `search_index(..., 0, 3)`, imprime en stdout los Top-3 (`[score] documento | titulo`) y la respuesta (`synthesize_with_llm` si `--llm`, si no `extractive_answer`), y devuelve `0`.
+
+### Verificación del Hito 2
+1. `blood check` -> `ok`
+2. `blood test` -> todos los tests pasan
+3. `blood lint` -> `0 lint findings`
+4. `blood build -o pymerag` -> compila limpio
+5. `./pymerag --eval "Cuantos dias de vacaciones corresponden al primer ano?"` -> exit 0 mostrando `politicas_rrhh.pdf` en #1 con score coseno real de `:8081`.

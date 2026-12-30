@@ -1,0 +1,26 @@
+Hito 3 de 3 — **PyME-RAG** en Blood 0.0.26: **Interfaz gráfica nativa en español (`pkg/ui` + `ui.app.run`)**.
+
+El motor RAG (`rag.blood`), las APIs HTTP (`:8081` embeddings CPU y `:8080` chat Strata), el modo `--eval` y los tests YA están compilando y pasando.
+Lee `./BLOOD_API_CHEATSHEET.md`, `./rag.blood` y `./main.blood` y agrega ahora la interfaz gráfica nativa (`ui.app.run`, **980x700**, tema oscuro, 100% en español) cuando `./pymerag` se ejecuta SIN `--eval` (conservando intacto `--eval`!).
+
+### Requisitos visuales y funcionales de la GUI
+- En `main()`: `provide { http.Client.Host, ui.WindowHost } { ... }`. Si hay `--eval`, corre el CLI y sale con `0`; si no, carga `./docs/`, ejecuta `index_embeddings`, hace una búsqueda inicial con `"¿Cuántos días de vacaciones corresponden?"` para que la ventana abra con contenido real, y lanza `ui.app.run("PyME-RAG — Suministros del Norte", 980.0, 700.0, state, draw, |mut s, move msg, mut _cmds| { handle_msg(mut s, move msg) })`.
+- **Layout impecable (`pkg/ui`):**
+  1. Contenedor raíz: `v.col("root", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0), gap: 10.0 })`.
+  2. **Encabezado (`align: .Center`):** título `"PyME-RAG — Suministros del Norte"` + badges en vivo: `"4 PDFs"` (o total docs), `"$n fragmentos"` y badge de estado (`"Embeddings: WeMM-Omni CPU"` en `.Ok` o `"Modo léxico"` en `.Warn`).
+  3. **Barra de consulta (`align: .Center`):** `v.field` (`"Pregunta sobre vacaciones, precios, facturas o TI..."`) + botón `.Primary` `"Buscar"` + botón `.Secondary` `"Sintetizar con IA"` + botón `.Ghost` `"Reindexar"`.
+  4. **Fila de 4 preguntas rápidas (`align: .Center`):** `"¿Vacaciones?"`, `"¿Descuentos?"`, `"¿Facturación CFDI?"`, `"¿Uso de VPN?"` (cada botón carga la pregunta y ejecuta búsqueda vectorial).
+  5. **Tabs por área (`ui.kit.tabs`):** `["Todas", "RRHH", "Catálogo", "Facturación", "Soporte TI"]`.
+  6. **Tarjeta "Respuesta fundamentada" (`ui.kit.card`):** muestra badge del modo (`"Vectorial + IA"` o `"Vectorial Extractivo"`), la respuesta y las fuentes citadas.
+  7. **Lista con scroll interno (`v.scroll("hits", ui.Box { w: .Fill, h: .Fill, gap: 8.0 })`):** `"Fragmentos recuperados"` mostrando para cada hit (clave estable `"chunk-${hit.chunk_id}"`):
+     - Fila superior (`align: .Center`): título de sección + badge categoría (`category_label(hit.categoria)`, nunca nombre crudo de enum) + badge archivo (`hit.documento`) + badge de similitud (ej. `"0.72"`).
+     - Texto del fragmento.
+  8. **Panel inferior compacto "Agregar nota al índice" (`ui.kit.card`):** fila con campo título + campo contenido + botón `"Indexar nota"` que llama a `add_note`, limpia campos y actualiza badges.
+
+### Verificación obligatoria del Hito 3
+1. `blood check` -> `ok`
+2. `blood test` -> todos los tests pasan
+3. `blood lint` -> `0 lint findings`
+4. `blood build -o pymerag` -> compila limpio `./pymerag`
+5. `./pymerag --eval "Cuantos dias de vacaciones corresponden al primer ano?"` -> sigue pasando con exit 0.
+- NO abras la ventana GUI en tus comandos bash.

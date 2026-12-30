@@ -1,0 +1,135 @@
+// Pure task-list model for TaskFlow: state types and the logic the UI drives.
+// No UI, no host effects here; every function below is unit-testable.
+
+@derive(Eq, Copy)
+pub enum Priority {
+    Low
+    Medium
+    High
+}
+
+@derive(Eq, Copy)
+pub enum Filter {
+    All
+    Pending
+    Completed
+}
+
+pub struct Task {
+    id: u64
+    title: str
+    done: bool
+    priority: Priority
+}
+
+pub struct AppState {
+    tasks: Vec<Task>
+    draft: str
+    next_priority: Priority
+    filter: Filter
+    next_id: u64
+}
+
+pub fn blank_title(s: str) -> bool {
+    let trimmed: view str = std.text.trim_view(s)
+    trimmed.len() == 0
+}
+
+fn priority_index(p: Priority) -> u64 {
+    match p {
+        Priority.Low => 0
+        Priority.Medium => 1
+        Priority.High => 2
+    }
+}
+
+pub fn priority_from_index(i: u64) -> Priority {
+    if i >= 2 { Priority.High } else if i == 1 { Priority.Medium } else { Priority.Low }
+}
+
+pub fn filter_from_index(i: u64) -> Filter {
+    if i >= 2 { Filter.Completed } else if i == 1 { Filter.Pending } else { Filter.All }
+}
+
+pub fn filter_index(f: Filter) -> u64 {
+    match f {
+        Filter.All => 0
+        Filter.Pending => 1
+        Filter.Completed => 2
+    }
+}
+
+pub fn matches(t: Task, f: Filter) -> bool {
+    match f {
+        Filter.All => true
+        Filter.Pending => !t.done
+        Filter.Completed => t.done
+    }
+}
+
+pub fn add_task(mut s: AppState, title: str) -> bool {
+    if blank_title(title) { return false }
+    let clean: str = std.text.trim(title)
+    let t: Task = Task { id: s.next_id, title: clean, done: false, priority: s.next_priority }
+    s.tasks.push(t)
+    s.next_id = s.next_id + 1
+    s.next_priority = priority_from_index((priority_index(s.next_priority) + 1) % 3)
+    true
+}
+
+pub fn toggle_task(mut s: AppState, id: u64) -> bool {
+    let found: bool = for i in 0u64..s.tasks.len() {
+        if s.tasks[i].id == id {
+            let cur: bool = s.tasks[i].done
+            s.tasks[i].done = !cur
+            break true
+        }
+    } else { false }
+    found
+}
+
+pub fn remove_task(mut s: AppState, id: u64) -> bool {
+    let before: u64 = s.tasks.len()
+    s.tasks.retain(|t: Task| -> bool { t.id != id })
+    s.tasks.len() < before
+}
+
+pub fn clear_completed(mut s: AppState) -> u64 {
+    let before: u64 = s.tasks.len()
+    s.tasks.retain(|t: Task| -> bool { !t.done })
+    before - s.tasks.len()
+}
+
+pub fn counts(s: AppState) -> (u64, u64, u64) {
+    let total: u64 = 0
+    let done: u64 = 0
+    for i in 0u64..s.tasks.len() {
+        total = total + 1
+        if s.tasks[i].done { done = done + 1 }
+    }
+    (total, total - done, done)
+}
+
+pub fn progress(s: AppState) -> f32 {
+    let (total, _, done) = counts(s)
+    if total == 0 { 0.0 } else { std.u64.to_f32(done) / std.u64.to_f32(total) }
+}
+
+pub fn visible_count(s: AppState) -> u64 {
+    let n: u64 = 0
+    for i in 0u64..s.tasks.len() {
+        if matches(s.tasks[i], s.filter) { n = n + 1 }
+    }
+    n
+}
+
+pub fn seed() -> AppState {
+    let titles: [str] = ["Ship the calendar invite flow", "Fix the login redirect loop", "Write release notes", "Review the billing migration"]
+    let tasks: Vec<Task> = []
+    let i: u64 = 0
+    while (i < 4) {
+        tasks.push(Task { id: i + 1, title: titles[i].clone(), done: i == 1 || i == 3, priority: priority_from_index(i % 3) })
+        i = i + 1
+    }
+    AppState { tasks: tasks, draft: "", next_priority: Priority.Medium, filter: Filter.All, next_id: 5 }
+}

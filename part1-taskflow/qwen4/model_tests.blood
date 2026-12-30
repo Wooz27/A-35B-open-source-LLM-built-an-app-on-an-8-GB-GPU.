@@ -1,0 +1,140 @@
+fn mk(id: u64, move title: str, done: bool, move p: Priority) -> Task {
+    Task { id: id, title: title, done: done, priority: p }
+}
+
+fn fresh() -> AppState {
+    AppState { tasks: [], draft: "", next_priority: Priority.Low, filter: Filter.All, next_id: 1 }
+}
+
+test "blank_title treats whitespace-only input as blank" {
+    assert blank_title("") == true
+    assert blank_title("   \t ") == true
+    assert blank_title("ship it") == false
+    assert blank_title(" a ") == false
+}
+
+test "add_task trims, stamps id and priority, rejects blanks" {
+    let s: AppState = fresh()
+    assert add_task(mut s, "  Write docs  ") == true
+    assert s.tasks.len() == 1
+    assert s.tasks[0].title == "Write docs"
+    assert s.tasks[0].id == 1
+    assert s.tasks[0].done == false
+    assert add_task(mut s, "   ") == false
+    assert s.tasks.len() == 1
+    assert s.next_id == 2
+    assert add_task(mut s, "Second") == true
+    assert s.tasks[1].id == 2
+    assert s.tasks[1].priority == Priority.Medium
+    assert add_task(mut s, "Third") == true
+    assert s.tasks[2].priority == Priority.High
+    assert add_task(mut s, "Fourth") == true
+    assert s.tasks[3].priority == Priority.Low
+}
+
+test "toggle_task flips done and reports unknown ids" {
+    let s: AppState = fresh()
+    assert add_task(mut s, "Alpha") == true
+    assert add_task(mut s, "Beta") == true
+    assert toggle_task(mut s, 1) == true
+    assert s.tasks[0].done == true
+    assert toggle_task(mut s, 1) == true
+    assert s.tasks[0].done == false
+    assert toggle_task(mut s, 99) == false
+    assert s.tasks.len() == 2
+}
+
+test "remove_task drops the matching task only" {
+    let s: AppState = fresh()
+    assert add_task(mut s, "A") == true
+    assert add_task(mut s, "B") == true
+    assert add_task(mut s, "C") == true
+    assert remove_task(mut s, 2) == true
+    assert s.tasks.len() == 2
+    assert s.tasks[0].title == "A"
+    assert s.tasks[1].title == "C"
+    assert remove_task(mut s, 42) == false
+    assert s.tasks.len() == 2
+}
+
+test "clear_completed removes done tasks and returns the count" {
+    let s: AppState = fresh()
+    assert add_task(mut s, "A") == true
+    assert add_task(mut s, "B") == true
+    assert add_task(mut s, "C") == true
+    assert toggle_task(mut s, 2) == true
+    assert clear_completed(mut s) == 1
+    assert s.tasks.len() == 2
+    assert clear_completed(mut s) == 0
+    assert s.tasks.len() == 2
+}
+
+test "matches filters by completion state" {
+    let a: Task = mk(1, move "a", false, move Priority.Low)
+    let b: Task = mk(2, move "b", true, move Priority.High)
+    assert matches(a, Filter.All) == true
+    assert matches(b, Filter.All) == true
+    assert matches(a, Filter.Pending) == true
+    assert matches(b, Filter.Pending) == false
+    assert matches(a, Filter.Completed) == false
+    assert matches(b, Filter.Completed) == true
+}
+
+test "counts and progress track totals" {
+    let s: AppState = fresh()
+    let (t0, p0, d0) = counts(s)
+    assert (t0, p0, d0) == (0, 0, 0)
+    assert progress(s) == 0.0
+    assert add_task(mut s, "A") == true
+    assert add_task(mut s, "B") == true
+    let (t1, p1, d1) = counts(s)
+    assert (t1, p1, d1) == (2, 2, 0)
+    assert progress(s) == 0.0
+    assert toggle_task(mut s, 1) == true
+    let (t2, p2, d2) = counts(s)
+    assert (t2, p2, d2) == (2, 1, 1)
+    assert progress(s) == 0.5
+}
+
+test "priority and filter indices round-trip" {
+    assert priority_index(Priority.Low) == 0
+    assert priority_index(Priority.Medium) == 1
+    assert priority_index(Priority.High) == 2
+    assert priority_from_index(0) == Priority.Low
+    assert priority_from_index(1) == Priority.Medium
+    assert priority_from_index(2) == Priority.High
+    assert priority_from_index(9) == Priority.High
+    assert filter_index(Filter.All) == 0
+    assert filter_index(Filter.Pending) == 1
+    assert filter_index(Filter.Completed) == 2
+    assert filter_from_index(0) == Filter.All
+    assert filter_from_index(1) == Filter.Pending
+    assert filter_from_index(2) == Filter.Completed
+    assert filter_from_index(9) == Filter.Completed
+}
+
+test "visible_count honors the active filter" {
+    let s: AppState = fresh()
+    assert add_task(mut s, "A") == true
+    assert add_task(mut s, "B") == true
+    assert add_task(mut s, "C") == true
+    assert toggle_task(mut s, 2) == true
+    assert visible_count(s) == 3
+    s.filter = Filter.Pending
+    assert visible_count(s) == 2
+    s.filter = Filter.Completed
+    assert visible_count(s) == 1
+}
+
+test "seed builds a deterministic starter list" {
+    let s: AppState = seed()
+    assert s.tasks.len() == 4
+    assert s.next_id == 5
+    let (total, pending, done) = counts(s)
+    assert (total, pending, done) == (4, 2, 2)
+    assert s.tasks[0].title == "Ship the calendar invite flow"
+    assert s.tasks[1].done == true
+    assert s.tasks[3].done == true
+    assert s.filter == Filter.All
+    assert s.draft == ""
+}

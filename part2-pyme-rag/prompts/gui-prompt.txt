@@ -1,0 +1,26 @@
+Build a complete, functional, visually polished native desktop GUI Task Manager app ("TaskFlow") in the Blood programming language (0.0.26) inside the current directory using Blood's native desktop UI packages (`pkg/ui` and `pkg/ui/app`, i.e. `ui.app.run`).
+
+IMPORTANT — Use the official Blood 0.0.26 skill and docs before writing code:
+- Read `/home/rey/.blood/toolchains/v0.0.26/share/skill/SKILL.md` and `/home/rey/.blood/toolchains/v0.0.26/share/skill/references/packages.md` (and `traps.md` / `language.md` as needed).
+- Run `blood guide ui` and `blood guide packages` via bash to see exact `pkg/ui`, `pkg/ui/app`, `ui.kit`, and manifest `Dep` syntax.
+- You also have MCP tools (`context7`, `deepwiki` for `anomalyco/blood`, `grep_app`, `fetch`) available if you need to inspect `pkg/ui` signatures or examples.
+
+Functional & visual requirements:
+1. Valid Blood package in the current directory with `ui` and `ui.app` dependencies properly configured in `package.blood` (using `blood pkg add` or proper `Dep` / `Grant` entries as required by Blood 0.0.26).
+2. Native dark-themed desktop window (`ui.app.run`, around 760x580) with clean modern spacing, card surfaces, rounded corners, and visual hierarchy:
+   - Header with app title ("TaskFlow") and live summary pills/counters: Total, Pending, Completed, plus a visual completion progress bar.
+   - Input bar to create a new task: text field (`v.field` or `v.text_field`) for the title, priority selector (`Low` / `Medium` / `High`), and an `Add` button (ignore empty/whitespace-only titles; clear the input after adding).
+   - Filter bar with interactive `All`, `Pending`, and `Completed` tabs showing which filter is active.
+   - Scrollable task list pre-populated with 4 realistic initial tasks (a mix of pending/completed and priorities) so the window looks rich right away. Each task row must show:
+     * Clickable checkbox/status toggle to mark completed/pending
+     * Task title (visually distinct when completed)
+     * Colored priority badge (High / Medium / Low)
+     * Delete (`x`) button to remove the task
+   - Footer bar with remaining count and a `Clear Completed` button.
+3. Clean separation of state/logic so unit tests can verify adding, empty-title rejection, toggling completion, deleting, filtering (`All`/`Pending`/`Completed`), clearing completed, and summary counts.
+4. Verify everything at the end:
+   - `blood check` passes with 0 errors
+   - `blood test` passes all unit tests
+   - `blood lint` passes cleanly (0 errors; address warnings where practical)
+   - `blood build` builds a working native executable (`./taskflow` or default build output) cleanly!
+   - Do NOT leave a GUI window hanging open in your bash calls; just build and verify it compiles cleanly.

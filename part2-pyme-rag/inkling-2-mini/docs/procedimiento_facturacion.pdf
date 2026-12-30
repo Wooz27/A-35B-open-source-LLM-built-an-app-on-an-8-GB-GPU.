@@ -1,0 +1,58 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 1241 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+14 TL
+(Procedimiento de Facturacion y Cobranza - Suministros del Norte S.A.) Tj
+T* () Tj
+T* (## Emision de Facturas CFDI 4.0) Tj
+T* (Para emitir una factura el cliente debe enviar su Constancia de Situacion Fiscal) Tj
+T* (actualizada, uso de CFDI y metodo de pago al correo) Tj
+T* (facturacion@suministrosnorte.mx dentro del mismo mes calendario de la compra.) Tj
+T* (Tiempo maximo de emision: 24 horas habiles.) Tj
+T* () Tj
+T* (## Condiciones de Credito y Plazos de Pago) Tj
+T* (Los clientes nuevos pagan de contado por transferencia SPEI o tarjeta. A partir) Tj
+T* (del tercer pedido consecutivo sin incidencias se autoriza linea de credito a 15 o) Tj
+T* (30 dias naturales con limite inicial de 0,000 MXN.) Tj
+T* () Tj
+T* (## Notas de Credito y Cancelaciones) Tj
+T* (Las cancelaciones de factura deben solicitarse antes del cierre fiscal mensual) Tj
+T* (\(ultimo dia habil del mes a las 16:00\). Por devolucion aprobada se emite nota de) Tj
+T* (credito aplicable a futuras compras en un plazo de 72 horas.) Tj
+T* () Tj
+T* (## Atencion a Clientes) Tj
+T* (El horario de soporte comercial y cobranza es de lunes a viernes de 8:30 a 17:30) Tj
+T* (en el telefono \(81\) 5550-2400 o WhatsApp empresarial.) Tj
+T* () Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1630
+%%EOF
